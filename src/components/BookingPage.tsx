@@ -3,23 +3,31 @@ import {
   ArrowLeft,
   ArrowRight,
   BedDouble,
+  Building2,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
-  Download,
+  Landmark,
   Loader2,
+  Minus,
+  Plus,
+  QrCode,
   RotateCcw,
-  Share2,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   APARTMENTS_CONTENT,
   type ApartmentItem,
 } from '../data/apartmentsContent';
 import {
+  addDaysIso,
   BOOKING_PAGE_CONTENT,
+  BRAM_BANK_INFO,
   diffDaysIso,
   formatIsoDate,
   generateBookingReference,
@@ -30,7 +38,6 @@ import {
   type ReceiptData,
 } from '../data/bookingPageContent';
 import { BRAM_WHATSAPP_INTL } from '../data/contactContent';
-import { generateReceiptPngBlob } from '../utils/generateReceiptImage';
 import { BramFooter } from './BramFooter';
 
 export interface BookingPageProps {
@@ -38,6 +45,11 @@ export interface BookingPageProps {
   initialApartmentId?: string | null;
   onActionNotice: (message: string) => void;
 }
+
+const QUICK_NIGHT_PRESETS = [1, 2, 3, 5, 7];
+const QUICK_APT_COUNT_PRESETS = [1, 2, 3, 4, 5];
+const MAX_TARGET_APARTMENTS = 10;
+const LAST_BOOKABLE_YEAR = 2035;
 
 function buildWhatsAppUrl(message: string): string {
   const digits = BRAM_WHATSAPP_INTL.replace(/\D/g, '');
@@ -86,6 +98,14 @@ function copyWithTextareaFallback(text: string): boolean {
   return ok;
 }
 
+function formatAptCountLabel(count: number, isArabic: boolean): string {
+  if (!isArabic) return count === 1 ? '1 apartment' : `${count} apartments`;
+  if (count === 1) return 'شقة واحدة';
+  if (count === 2) return 'شقتان';
+  if (count <= 10) return `${count} شقق`;
+  return `${count} شقة`;
+}
+
 export function BookingPage({
   lang,
   initialApartmentId = null,
@@ -95,6 +115,7 @@ export function BookingPage({
   const apartments = APARTMENTS_CONTENT[lang].items;
   const isArabic = lang === 'ar';
   const BackArrow = isArabic ? ArrowRight : ArrowLeft;
+  const ForwardArrow = isArabic ? ArrowLeft : ArrowRight;
   const PrevIcon = isArabic ? ChevronRight : ChevronLeft;
   const NextIcon = isArabic ? ChevronLeft : ChevronRight;
 
@@ -108,22 +129,48 @@ export function BookingPage({
     };
   }, []);
 
-  const availableYears = useMemo(
-    () => [todayInfo.year, todayInfo.year + 1, todayInfo.year + 2],
-    [todayInfo.year]
-  );
+  // Years dropdown from current year up to 2035
+  const availableYears = useMemo(() => {
+    const end = Math.max(todayInfo.year, LAST_BOOKABLE_YEAR);
+    const list: number[] = [];
+    for (let y = todayInfo.year; y <= end; y++) list.push(y);
+    return list;
+  }, [todayInfo.year]);
 
   const [step, setStep] = useState<BookingStepId>(() =>
     initialApartmentId ? 'calendar' : 'apartment'
   );
-  const [selectedAptId, setSelectedAptId] = useState<string | null>(
-    initialApartmentId
+  const [targetAptCount, setTargetAptCount] = useState<number>(1);
+  const [selectedAptIds, setSelectedAptIds] = useState<string[]>(() =>
+    initialApartmentId ? [initialApartmentId] : []
   );
+
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
-  const [logoError, setLogoError] = useState(false);
+  const [step1Query, setStep1Query] = useState('');
+  const [step1VisibleCount, setStep1VisibleCount] = useState(12);
+
+  const filteredBookingApartments = useMemo(() => {
+    const q = step1Query.trim().toLowerCase();
+    if (!q) return apartments;
+    return apartments.filter(
+      (apt) => apt.name.toLowerCase().includes(q) || String(apt.number).includes(q)
+    );
+  }, [apartments, step1Query]);
+
+  const visibleBookingApartments = useMemo(
+    () => filteredBookingApartments.slice(0, step1VisibleCount),
+    [filteredBookingApartments, step1VisibleCount]
+  );
+  const bookingRemainingCount = Math.max(
+    0,
+    filteredBookingApartments.length - visibleBookingApartments.length
+  );
 
   const [calYear, setCalYear] = useState<number>(todayInfo.year);
   const [calMonth, setCalMonth] = useState<number>(todayInfo.month);
+  const [isYearMenuOpen, setIsYearMenuOpen] = useState(false);
+  const yearDropdownRef = useRef<HTMLDivElement>(null);
+
   const [checkInIso, setCheckInIso] = useState<string | null>(null);
   const [checkOutIso, setCheckOutIso] = useState<string | null>(null);
   const [rangeWarning, setRangeWarning] = useState(false);
@@ -141,18 +188,17 @@ export function BookingPage({
     idNumber?: string;
   }>({});
 
-  // Receipt state
+  // Payment confirmation state
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
-  const [receiptBlob, setReceiptBlob] = useState<Blob | null>(null);
-  const [isGeneratingPng, setIsGeneratingPng] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState<'ref' | 'account' | 'iban' | null>(null);
+  const [qrImgError, setQrImgError] = useState(false);
   const processingTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
-  // Sync preset apartment if launched directly from Apartments details modal
   useEffect(() => {
     if (initialApartmentId) {
-      setSelectedAptId(initialApartmentId);
+      setTargetAptCount(1);
+      setSelectedAptIds([initialApartmentId]);
       setStep('calendar');
       setCheckInIso(null);
       setCheckOutIso(null);
@@ -163,6 +209,25 @@ export function BookingPage({
   useEffect(() => {
     setArrivalTime(t.arrivalTimes[0]);
   }, [t.arrivalTimes]);
+
+  // Close year dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isYearMenuOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (yearDropdownRef.current && !yearDropdownRef.current.contains(e.target as Node)) {
+        setIsYearMenuOpen(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') setIsYearMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isYearMenuOpen]);
 
   useEffect(() => {
     return () => {
@@ -175,52 +240,34 @@ export function BookingPage({
     };
   }, []);
 
-  const selectedApt: ApartmentItem | null = useMemo(() => {
-    if (!selectedAptId) return null;
-    return apartments.find((a) => a.id === selectedAptId) ?? null;
-  }, [selectedAptId, apartments]);
+  const selectedApartments: ApartmentItem[] = useMemo(() => {
+    return selectedAptIds
+      .map((id) => apartments.find((a) => a.id === id))
+      .filter((a): a is ApartmentItem => Boolean(a));
+  }, [selectedAptIds, apartments]);
+
+  const primaryApt = selectedApartments[0] ?? null;
+  const totalNightlyPrice = useMemo(
+    () => selectedApartments.reduce((sum, a) => sum + a.nightlyPrice, 0),
+    [selectedApartments]
+  );
+  const maxTotalGuests = useMemo(
+    () => selectedApartments.reduce((sum, a) => sum + a.guests, 0),
+    [selectedApartments]
+  );
 
   useEffect(() => {
-    if (selectedApt && guestsCount > selectedApt.guests) {
-      setGuestsCount(selectedApt.guests);
+    if (maxTotalGuests > 0 && guestsCount > maxTotalGuests) {
+      setGuestsCount(maxTotalGuests);
     }
-  }, [selectedApt, guestsCount]);
-
-  // Generate PNG receipt blob automatically when reaching receipt step
-  useEffect(() => {
-    if (step !== 'receipt' || !receipt) return;
-    let active = true;
-    setIsGeneratingPng(true);
-    generateReceiptPngBlob(receipt, t, lang)
-      .then((blob) => {
-        if (active) setReceiptBlob(blob);
-      })
-      .finally(() => {
-        if (active) setIsGeneratingPng(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [step, receipt, t, lang]);
-
-  const canShareReceiptFile = useMemo(() => {
-    if (!receiptBlob || typeof navigator === 'undefined' || !navigator.canShare) {
-      return false;
-    }
-    try {
-      const file = new File([receiptBlob], 'bram-receipt.png', { type: 'image/png' });
-      return navigator.canShare({ files: [file] });
-    } catch {
-      return false;
-    }
-  }, [receiptBlob]);
+  }, [maxTotalGuests, guestsCount]);
 
   const nights = useMemo(() => {
     if (!checkInIso || !checkOutIso) return 0;
     return Math.max(0, diffDaysIso(checkInIso, checkOutIso));
   }, [checkInIso, checkOutIso]);
 
-  const estimatedTotal = selectedApt ? nights * selectedApt.nightlyPrice : 0;
+  const estimatedTotal = totalNightlyPrice > 0 ? nights * totalNightlyPrice : 0;
 
   const calendarCells = useMemo(() => {
     const firstWeekday = new Date(calYear, calMonth, 1).getDay();
@@ -248,14 +295,84 @@ export function BookingPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function handleSelectApartment(apt: ApartmentItem) {
-    setSelectedAptId(apt.id);
+  function isAnySelectedBookedOnDay(year: number, month: number, day: number): boolean {
+    if (selectedApartments.length === 0) return false;
+    return selectedApartments.some((apt) => isApartmentDateBooked(apt.number, year, month, day));
+  }
+
+  function hasAnyBookedInRange(startIso: string, endIso: string): boolean {
+    if (selectedApartments.length === 0) return true;
+    return selectedApartments.some((apt) => hasBookedDayInRange(apt.number, startIso, endIso));
+  }
+
+  function handleChangeTargetCount(nextCount: number) {
+    const clamped = Math.max(1, Math.min(MAX_TARGET_APARTMENTS, nextCount));
+    setTargetAptCount(clamped);
+    if (selectedAptIds.length > clamped) {
+      setSelectedAptIds((prev) => prev.slice(0, clamped));
+      onActionNotice(
+        isArabic
+          ? `تم تحديث عدد الشقق المطلوبة إلى ${formatAptCountLabel(clamped, true)}`
+          : `Updated required apartments to ${clamped}`
+      );
+    }
+  }
+
+  function handleToggleApartment(apt: ApartmentItem) {
+    // Fast single-apartment flow when target is 1
+    if (targetAptCount === 1) {
+      setSelectedAptIds([apt.id]);
+      setCheckInIso(null);
+      setCheckOutIso(null);
+      setRangeWarning(false);
+      setGuestsCount(Math.min(2, apt.guests));
+      setStep('calendar');
+      scrollTopSmooth();
+      return;
+    }
+
+    // Multi-apartment toggle selection
+    if (selectedAptIds.includes(apt.id)) {
+      setSelectedAptIds((prev) => prev.filter((id) => id !== apt.id));
+      return;
+    }
+
+    if (selectedAptIds.length >= targetAptCount) {
+      onActionNotice(
+        isArabic
+          ? `لقد حددت العدد المطلوب بالفعل (${selectedAptIds.length} من ${targetAptCount}). يمكنك إزالة شقة أو زيادة العدد بالأعلى.`
+          : `You already selected ${selectedAptIds.length} of ${targetAptCount} apartments. Remove one or increase the count above.`
+      );
+      return;
+    }
+
+    const nextIds = [...selectedAptIds, apt.id];
+    setSelectedAptIds(nextIds);
+
+    if (nextIds.length === targetAptCount) {
+      onActionNotice(
+        isArabic
+          ? `اكتمل اختيار الشقق (${targetAptCount} من ${targetAptCount}) — اضغط متابعة لاختيار التواريخ`
+          : `All ${targetAptCount} apartments selected — tap Continue to Dates`
+      );
+    }
+  }
+
+  function handleProceedMultiSelection() {
+    if (selectedAptIds.length !== targetAptCount) return;
     setCheckInIso(null);
     setCheckOutIso(null);
     setRangeWarning(false);
-    setGuestsCount(Math.min(2, apt.guests));
     setStep('calendar');
     scrollTopSmooth();
+  }
+
+  function handleSelectYear(yr: number) {
+    setCalYear(yr);
+    if (yr === todayInfo.year && calMonth < todayInfo.month) {
+      setCalMonth(todayInfo.month);
+    }
+    setIsYearMenuOpen(false);
   }
 
   function shiftMonth(delta: -1 | 1) {
@@ -276,12 +393,30 @@ export function BookingPage({
         return;
       }
     }
+    if (nextYear === todayInfo.year && nextMonth < todayInfo.month) return;
     setCalYear(nextYear);
     setCalMonth(nextMonth);
   }
 
-  function handleDayClick(day: number, iso: string) {
-    if (!selectedApt) return;
+  function applyQuickNights(targetNights: number) {
+    if (selectedApartments.length === 0 || !checkInIso) return;
+    const clamped = Math.max(1, Math.min(30, targetNights));
+    const candidateOut = addDaysIso(checkInIso, clamped);
+    if (hasAnyBookedInRange(checkInIso, candidateOut)) {
+      setRangeWarning(true);
+      onActionNotice(
+        isArabic
+          ? 'توجد أيام محجوزة ضمن هذا العدد من الليالي؛ اختر مدة أقصر أو تاريخ دخول آخر.'
+          : 'Some dates in that range are booked. Please choose fewer nights or another check-in.'
+      );
+      return;
+    }
+    setRangeWarning(false);
+    setCheckOutIso(candidateOut);
+  }
+
+  function handleDayClick(_day: number, iso: string) {
+    if (selectedApartments.length === 0) return;
     setRangeWarning(false);
 
     if (!checkInIso || (checkInIso && checkOutIso)) {
@@ -296,7 +431,7 @@ export function BookingPage({
       return;
     }
 
-    if (hasBookedDayInRange(selectedApt.number, checkInIso, iso)) {
+    if (hasAnyBookedInRange(checkInIso, iso)) {
       setRangeWarning(true);
       setCheckInIso(iso);
       setCheckOutIso(null);
@@ -307,14 +442,14 @@ export function BookingPage({
   }
 
   function handleConfirmCalendar() {
-    if (!selectedApt || !checkInIso || !checkOutIso || nights < 1) return;
+    if (selectedApartments.length === 0 || !checkInIso || !checkOutIso || nights < 1) return;
     setStep('details');
     scrollTopSmooth();
   }
 
   function handleSubmitDetails(e: FormEvent) {
     e.preventDefault();
-    if (!selectedApt || !checkInIso || !checkOutIso) return;
+    if (!primaryApt || !checkInIso || !checkOutIso) return;
 
     const nextErrors: { fullName?: string; phone?: string; idNumber?: string } = {};
     if (fullName.trim().length < 3) nextErrors.fullName = t.step3.errors.fullName;
@@ -328,14 +463,26 @@ export function BookingPage({
     const issuedLabel = formatIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
     const nextReceipt: ReceiptData = {
       reference: generateBookingReference(now.getFullYear()),
-      apartmentName: selectedApt.name,
-      apartmentNumber: selectedApt.number,
-      categoryLabel: selectedApt.categoryLabel,
+      apartmentName:
+        selectedApartments.length > 1
+          ? selectedApartments.map((a) => a.name).join('، ')
+          : primaryApt.name,
+      apartmentNumber: primaryApt.number,
+      categoryLabel:
+        selectedApartments.length > 1
+          ? formatAptCountLabel(selectedApartments.length, isArabic)
+          : primaryApt.categoryLabel,
+      apartmentsList: selectedApartments.map((a) => ({
+        number: a.number,
+        name: a.name,
+        categoryLabel: a.categoryLabel,
+        nightlyPrice: a.nightlyPrice,
+      })),
       checkInIso,
       checkOutIso,
       nights,
-      nightlyPrice: selectedApt.nightlyPrice,
-      totalPrice: nights * selectedApt.nightlyPrice,
+      nightlyPrice: totalNightlyPrice,
+      totalPrice: nights * totalNightlyPrice,
       guestName: fullName.trim(),
       guestPhone: phone.trim(),
       guestIdNumber: idNumber.trim(),
@@ -346,7 +493,7 @@ export function BookingPage({
     };
 
     setReceipt(nextReceipt);
-    setReceiptBlob(null);
+    setCopiedField(null);
     setStep('processing');
     scrollTopSmooth();
 
@@ -356,83 +503,40 @@ export function BookingPage({
     processingTimerRef.current = window.setTimeout(() => {
       setStep('pending');
       processingTimerRef.current = null;
-    }, 2200);
+    }, 1700);
   }
 
-  async function ensureReceiptBlob(): Promise<Blob | null> {
-    if (receiptBlob) return receiptBlob;
-    if (!receipt) return null;
-    setIsGeneratingPng(true);
-    try {
-      const blob = await generateReceiptPngBlob(receipt, t, lang);
-      setReceiptBlob(blob);
-      return blob;
-    } finally {
-      setIsGeneratingPng(false);
-    }
-  }
-
-  async function handleDownloadReceipt() {
-    if (!receipt) return;
-    const blob = await ensureReceiptBlob();
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Bram-Receipt-${receipt.reference}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onActionNotice(t.step6.downloadedNotice);
-  }
-
-  async function handleShareReceipt() {
-    if (!receipt) return;
-    const blob = await ensureReceiptBlob();
-    if (!blob || !navigator.share) return;
-    try {
-      const file = new File([blob], `Bram-Receipt-${receipt.reference}.png`, {
-        type: 'image/png',
-      });
-      await navigator.share({
-        title: t.step6.receiptTitle,
-        text: t.step6.whatsappMessage(receipt),
-        files: [file],
-      });
-    } catch {
-      // user canceled share dialog — no error needed
-    }
-  }
-
-  async function handleCopyDetails() {
-    if (!receipt) return;
-    const message = t.step6.whatsappMessage(receipt);
+  async function handleCopyValue(
+    value: string,
+    field: 'ref' | 'account' | 'iban',
+    noticeText: string
+  ) {
     let ok = false;
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
-        await navigator.clipboard.writeText(message);
+        await navigator.clipboard.writeText(value);
         ok = true;
       } catch {
         ok = false;
       }
     }
     if (!ok) {
-      ok = copyWithTextareaFallback(message);
+      ok = copyWithTextareaFallback(value);
     }
     if (ok) {
-      setIsCopied(true);
+      setCopiedField(field);
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => {
-        setIsCopied(false);
+        setCopiedField(null);
         copyTimerRef.current = null;
-      }, 2400);
-      onActionNotice(t.step6.copiedNotice);
+      }, 2200);
+      onActionNotice(noticeText);
     }
   }
 
   function handleStartOver() {
-    setSelectedAptId(null);
+    setTargetAptCount(1);
+    setSelectedAptIds([]);
     setCheckInIso(null);
     setCheckOutIso(null);
     setRangeWarning(false);
@@ -442,7 +546,7 @@ export function BookingPage({
     setNotes('');
     setErrors({});
     setReceipt(null);
-    setReceiptBlob(null);
+    setCopiedField(null);
     setStep('apartment');
     scrollTopSmooth();
   }
@@ -454,6 +558,13 @@ export function BookingPage({
       : !checkOutIso
         ? t.step2.hintPickCheckOut
         : t.step2.hintReady;
+
+  const selectedPct = Math.min(
+    100,
+    Math.round((selectedAptIds.length / Math.max(1, targetAptCount)) * 100)
+  );
+  const isSelectionComplete = selectedAptIds.length === targetAptCount;
+  const remainingAptsToPick = Math.max(0, targetAptCount - selectedAptIds.length);
 
   return (
     <div
@@ -523,81 +634,448 @@ export function BookingPage({
             </ol>
           </nav>
 
-          {/* STEP 1 — SELECT APARTMENT (Photo + Number ONLY, zero extra details) */}
+          {/* STEP 1 — SELECT NUMBER OF APARTMENTS + PICK APARTMENTS */}
           {step === 'apartment' && (
-            <div className="mt-8 sm:mt-10">
+            <div className={`mt-8 sm:mt-10 ${targetAptCount > 1 ? 'pb-24 sm:pb-20' : ''}`}>
               <div className="text-center">
                 <h2 className="text-[21px] font-bold text-[#232427] sm:text-[26px]">
                   {t.step1.title}
                 </h2>
-                <p className="mx-auto mt-2 max-w-[54ch] text-[14px] leading-[1.85] text-[#4E4F54] sm:text-[15.5px]">
+                <p className="mx-auto mt-2 max-w-[56ch] text-[14px] font-medium leading-[1.85] text-[#4E4F54] sm:text-[15.5px]">
                   {t.step1.subtitle}
                 </p>
               </div>
 
-              <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {apartments.map((apt) => {
-                  const hasErr = imgErrors[apt.id];
-                  return (
-                    <button
-                      key={apt.id}
-                      type="button"
-                      onClick={() => handleSelectApartment(apt)}
-                      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-[#C6C0B4] bg-white text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8F6309] hover:shadow-[0_14px_28px_-18px_rgba(35,36,39,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BD7F01]"
-                    >
-                      <div className="aspect-[11/10] w-full overflow-hidden border-b-2 border-[#E4E0D7] bg-[#F4F2ED] sm:aspect-[4/3]">
-                        {!hasErr ? (
-                          <img
-                            src={apt.image}
-                            alt={apt.name}
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            onError={() =>
-                              setImgErrors((prev) => ({ ...prev, [apt.id]: true }))
-                            }
-                            className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-[#F6F4EF] text-[#BD7F01]">
-                            <BedDouble className="h-8 w-8" strokeWidth={1.6} />
-                          </div>
-                        )}
-                      </div>
+              {/* INTERACTIVE APARTMENT COUNT SELECTOR */}
+              <div className="mx-auto mt-6 max-w-3xl rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:rounded-3xl sm:p-6">
+                <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+                  <div className="flex items-center gap-3 text-center sm:text-start">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#A87B1F] bg-[#414145] text-[#EBC35F]">
+                      <Building2 className="h-5 w-5" strokeWidth={2.2} />
+                    </span>
+                    <div>
+                      <h3 className="text-[15.5px] font-extrabold text-[#232427] sm:text-[16.5px]">
+                        {t.step1.countTitle}
+                      </h3>
+                      <p className="mt-0.5 text-[12.5px] font-medium text-[#55565C]">
+                        {t.step1.countSubtitle}
+                      </p>
+                    </div>
+                  </div>
 
-                      <div className="flex w-full items-center justify-center px-3 py-3.5 sm:py-4">
-                        <span className="text-[17px] font-bold text-[#232427] tabular-nums transition-colors group-hover:text-[#8F6309] sm:text-[20px]">
-                          {apt.name}
+                  {/* Stepper Control */}
+                  <div className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-[#C6C0B4] bg-white p-1.5 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleChangeTargetCount(targetAptCount - 1)}
+                      disabled={targetAptCount <= 1}
+                      aria-label={isArabic ? 'تقليل عدد الشقق' : 'Decrease apartments'}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white text-[#232427] transition-colors hover:border-[#8F6309] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <Minus className="h-4 w-4" strokeWidth={2.5} />
+                    </button>
+                    <span className="min-w-[54px] text-center text-[18px] font-extrabold text-[#232427] tabular-nums">
+                      {targetAptCount}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleChangeTargetCount(targetAptCount + 1)}
+                      disabled={targetAptCount >= MAX_TARGET_APARTMENTS}
+                      aria-label={isArabic ? 'زيادة عدد الشقق' : 'Increase apartments'}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_100%)] text-[#1B1B1D] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.5} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick Count Preset Pills */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t-2 border-[#E4E0D7] pt-4 sm:justify-start">
+                  {QUICK_APT_COUNT_PRESETS.map((num) => {
+                    const active = targetAptCount === num;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => handleChangeTargetCount(num)}
+                        className={`min-h-[38px] cursor-pointer rounded-full border-2 px-4 py-1 text-[13px] font-bold tabular-nums transition-colors ${
+                          active
+                            ? 'border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] text-[#1B1B1D]'
+                            : 'border-[#C6C0B4] bg-white text-[#2B2C30] hover:border-[#8F6309]'
+                        }`}
+                      >
+                        {formatAptCountLabel(num, isArabic)}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* LIVE MULTI-APARTMENT PROGRESS COUNTER (visible when choosing > 1 unit) */}
+                {targetAptCount > 1 && (
+                  <div className="mt-4 rounded-2xl border-2 border-[#C89119] bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex h-7 items-center rounded-full border-2 px-3 text-[12.5px] font-extrabold tabular-nums ${
+                            isSelectionComplete
+                              ? 'border-[#79BE8C] bg-[#EBF7EE] text-[#165528]'
+                              : 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                          }`}
+                        >
+                          {isArabic
+                            ? `${selectedAptIds.length} من ${targetAptCount}`
+                            : `${selectedAptIds.length} of ${targetAptCount}`}
+                        </span>
+                        <span className="text-[13.5px] font-bold text-[#232427]">
+                          {isSelectionComplete
+                            ? isArabic
+                              ? 'اكتمل اختيار الشقق المطلوبة ✓'
+                              : 'All required apartments selected ✓'
+                            : isArabic
+                              ? `متبقي اختيار ${formatAptCountLabel(remainingAptsToPick, true)}`
+                              : `${remainingAptsToPick} more to select`}
                         </span>
                       </div>
-                    </button>
-                  );
-                })}
+
+                      {selectedApartments.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAptIds([])}
+                          className="cursor-pointer text-[12px] font-bold text-[#8F212B] hover:underline"
+                        >
+                          {isArabic ? 'مسح الاختيار' : 'Clear all'}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Progress Track */}
+                    <div className="mt-3 h-[9px] w-full overflow-hidden rounded-full border border-[#D4CEC2] bg-[#ECE7DC]">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                          isSelectionComplete
+                            ? 'bg-[linear-gradient(90deg,#2F8046_0%,#5BAA72_100%)]'
+                            : 'bg-[linear-gradient(90deg,#A27008_0%,#C89119_55%,#E6BF5A_100%)]'
+                        } ${isArabic ? 'ms-auto' : 'me-auto'}`}
+                        style={{ width: `${selectedPct}%` }}
+                      />
+                    </div>
+
+                    {/* Selected Apartment Chips */}
+                    {selectedApartments.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {selectedApartments.map((apt) => (
+                          <button
+                            key={apt.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedAptIds((prev) => prev.filter((id) => id !== apt.id))
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#A87B1F] bg-[#414145] px-3 py-1 text-[12px] font-bold text-[#EBC35F] transition-opacity hover:opacity-90"
+                          >
+                            <span>{apt.name}</span>
+                            <X className="h-3.5 w-3.5" strokeWidth={2.6} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Continue CTA inside header bar */}
+                    <div className="mt-4 flex justify-center sm:justify-end">
+                      <button
+                        type="button"
+                        disabled={!isSelectionComplete}
+                        onClick={handleProceedMultiSelection}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-6 py-2 text-[14px] font-bold text-[#1B1B1D] transition-transform hover:-translate-y-0.5 active:scale-[0.985] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <span>{t.step1.continueMultiCta(targetAptCount)}</span>
+                        <ForwardArrow className="h-4 w-4" strokeWidth={2.4} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* Quick apartment number search */}
+              <div className="mx-auto mt-5 flex max-w-md flex-col items-center gap-2">
+                <div className="relative w-full">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[#5D5E64]"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={step1Query}
+                    onChange={(e) => {
+                      setStep1Query(e.target.value);
+                      setStep1VisibleCount(12);
+                    }}
+                    placeholder={
+                      isArabic
+                        ? 'ابحث برقم الشقة مباشرة (مثلاً: 54)...'
+                        : 'Search by apartment number (e.g. 54)...'
+                    }
+                    className="h-[46px] w-full rounded-full border-2 border-[#C6C0B4] bg-[#FAF9F6] ps-10 pe-9 text-[13.5px] font-semibold text-[#232427] placeholder:text-[#6E6F75] focus:border-[#8F6309] focus:bg-white focus:outline-none"
+                  />
+                  {step1Query && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep1Query('');
+                        setStep1VisibleCount(12);
+                      }}
+                      aria-label={isArabic ? 'مسح البحث' : 'Clear search'}
+                      className="absolute top-1/2 end-2.5 inline-flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#535459] hover:bg-[#EFECE4]"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {visibleBookingApartments.length > 0 ? (
+                <>
+                  <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {visibleBookingApartments.map((apt) => {
+                      const hasErr = imgErrors[apt.id];
+                      const isSelected = targetAptCount > 1 && selectedAptIds.includes(apt.id);
+                      const selectionOrder = isSelected ? selectedAptIds.indexOf(apt.id) + 1 : 0;
+
+                      return (
+                        <button
+                          key={apt.id}
+                          type="button"
+                          onClick={() => handleToggleApartment(apt)}
+                          aria-pressed={targetAptCount > 1 ? isSelected : undefined}
+                          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 text-center transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BD7F01] ${
+                            isSelected
+                              ? 'border-[#8F6309] bg-[#FBF3DC] shadow-[0_14px_28px_-14px_rgba(143,99,9,0.45)]'
+                              : 'border-[#C6C0B4] bg-white hover:border-[#8F6309] hover:shadow-[0_14px_28px_-18px_rgba(35,36,39,0.22)]'
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="absolute top-2.5 end-2.5 z-10 inline-flex h-8 items-center gap-1 rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_100%)] px-2.5 text-[11.5px] font-extrabold text-[#1B1B1D] shadow-sm">
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
+                              <span className="tabular-nums">{selectionOrder}</span>
+                            </span>
+                          )}
+
+                          <div
+                            className={`aspect-[11/10] w-full overflow-hidden border-b-2 bg-[#F4F2ED] sm:aspect-[4/3] ${
+                              isSelected ? 'border-[#C89119]' : 'border-[#E4E0D7]'
+                            }`}
+                          >
+                            {!hasErr ? (
+                              <img
+                                src={apt.image}
+                                alt={apt.name}
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setImgErrors((prev) => ({ ...prev, [apt.id]: true }))
+                                }
+                                className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-[#F6F4EF] text-[#BD7F01]">
+                                <BedDouble className="h-8 w-8" strokeWidth={1.6} />
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex w-full flex-col items-center justify-center px-3 py-3 sm:py-4">
+                            <span
+                              className={`text-[17px] font-bold tabular-nums transition-colors sm:text-[20px] ${
+                                isSelected
+                                  ? 'text-[#8F6309]'
+                                  : 'text-[#232427] group-hover:text-[#8F6309]'
+                              }`}
+                            >
+                              {apt.name}
+                            </span>
+                            {targetAptCount > 1 && (
+                              <span
+                                className={`mt-0.5 text-[11.5px] font-bold ${
+                                  isSelected ? 'text-[#5C4005]' : 'text-[#6E6F75]'
+                                }`}
+                              >
+                                {apt.nightlyPrice} {t.currency} / {t.perNight}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Polished Apartment Navigator — STRICTLY inside Step 1 */}
+                  {filteredBookingApartments.length > 12 && (
+                    <div className="mx-auto mt-9 max-w-[680px] rounded-3xl border-2 border-[#C6C0B4] bg-[#FAF9F6] px-5 py-5 shadow-[0_14px_30px_-22px_rgba(35,36,39,0.24)] sm:px-7 sm:py-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold sm:text-[13.5px]">
+                        <span className="text-[#232427]">
+                          {isArabic ? 'التنقل بين الشقق المتاحة' : 'Browse Available Apartments'}
+                        </span>
+                        <span className="inline-flex items-center rounded-full border border-[#C89119]/50 bg-[#FBF3DC] px-3 py-0.5 text-[12px] font-bold text-[#8F6309] tabular-nums">
+                          {isArabic
+                            ? `${visibleBookingApartments.length} / ${filteredBookingApartments.length} شقة`
+                            : `${visibleBookingApartments.length} / ${filteredBookingApartments.length}`}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 h-[8px] w-full overflow-hidden rounded-full border border-[#D4CEC2] bg-[#EAE5D9]">
+                        <div
+                          className={`h-full rounded-full bg-[linear-gradient(90deg,#A27008_0%,#C89119_50%,#E6BF5A_100%)] transition-[width] duration-300 ease-out ${
+                            isArabic ? 'ms-auto' : 'me-auto'
+                          }`}
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                (visibleBookingApartments.length /
+                                  filteredBookingApartments.length) *
+                                  100
+                              )
+                            )}%`,
+                          }}
+                        />
+                      </div>
+
+                      {bookingRemainingCount > 0 ? (
+                        <div className="mt-4 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStep1VisibleCount((prev) =>
+                                Math.min(filteredBookingApartments.length, prev + 12)
+                              )
+                            }
+                            className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-6 py-2 text-[14px] font-bold text-[#1B1B1D] shadow-[0_6px_16px_-8px_rgba(166,114,10,0.45)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985]"
+                          >
+                            {isArabic
+                              ? `عرض المزيد (المتبقي ${bookingRemainingCount})`
+                              : `Show More (${bookingRemainingCount} left)`}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStep1VisibleCount(filteredBookingApartments.length)
+                            }
+                            className="inline-flex min-h-[46px] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-6 py-2 text-[13.5px] font-bold text-[#232427] transition-colors hover:bg-[#F3F0E8] sm:min-w-[140px]"
+                          >
+                            {isArabic
+                              ? `عرض الكل (${filteredBookingApartments.length})`
+                              : `Show All (${filteredBookingApartments.length})`}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-4 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStep1VisibleCount(12);
+                              scrollTopSmooth();
+                            }}
+                            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white px-6 py-2 text-[13.5px] font-bold text-[#232427] transition-colors hover:bg-[#F3F0E8]"
+                          >
+                            {isArabic ? 'العودة لأول 12 شقة' : 'Back to First 12'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="mt-7 rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-8 text-center">
+                  <p className="text-[15.5px] font-bold text-[#232427]">
+                    {isArabic ? 'لا توجد شقة بهذا الرقم' : 'No apartment matches that number'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep1Query('');
+                      setStep1VisibleCount(12);
+                    }}
+                    className="mt-4 inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white px-5 py-1.5 text-[13px] font-bold text-[#232427]"
+                  >
+                    {isArabic ? 'عرض جميع الشقق' : 'Show All Apartments'}
+                  </button>
+                </div>
+              )}
+
+              {/* Floating Live Selection Pill when picking multiple apartments */}
+              {targetAptCount > 1 && (
+                <div className="pointer-events-none fixed inset-x-0 bottom-[78px] z-40 flex justify-center px-3 md:bottom-[88px] lg:bottom-[98px]">
+                  <div className="pointer-events-auto flex w-full max-w-[540px] items-center justify-between gap-3 rounded-full border-2 border-[#9E731A] bg-[linear-gradient(180deg,rgba(78,79,84,0.97)_0%,rgba(48,49,53,0.99)_100%)] px-4 py-2.5 text-white shadow-[0_14px_30px_-8px_rgba(24,24,26,0.52)] backdrop-blur-md">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[12.5px] font-extrabold tabular-nums ${
+                          isSelectionComplete
+                            ? 'bg-[#4C9A63] text-white'
+                            : 'bg-[#E6BF5A] text-[#1B1B1D]'
+                        }`}
+                      >
+                        {selectedAptIds.length} / {targetAptCount}
+                      </span>
+                      <span className="truncate text-[13px] font-bold text-[#F4EFE6]">
+                        {isSelectionComplete
+                          ? isArabic
+                            ? 'جاهز للمتابعة!'
+                            : 'Ready!'
+                          : isArabic
+                            ? `اختر ${formatAptCountLabel(remainingAptsToPick, true)} أخرى`
+                            : `Pick ${remainingAptsToPick} more`}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!isSelectionComplete}
+                      onClick={handleProceedMultiSelection}
+                      className="inline-flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-2 border-[#F3D88B] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-4 text-[12.5px] font-extrabold text-[#1B1B1D] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <span>{isArabic ? 'متابعة' : 'Continue'}</span>
+                      <ForwardArrow className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* STEP 2 — INTERACTIVE AVAILABILITY CALENDAR */}
-          {step === 'calendar' && selectedApt && (
+          {/* STEP 2 — INTERACTIVE AVAILABILITY CALENDAR WITH YEAR DROPDOWN UP TO 2035 */}
+          {step === 'calendar' && primaryApt && (
             <div className="mx-auto mt-8 max-w-4xl sm:mt-10">
-              {/* Selected Apartment Compact Header */}
+              {/* Selected Apartment(s) Compact Header */}
               <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:flex-row sm:rounded-3xl sm:p-5">
-                <div className="flex items-center gap-3.5">
+                <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
                   <img
-                    src={selectedApt.image}
-                    alt={selectedApt.name}
+                    src={primaryApt.image}
+                    alt={primaryApt.name}
                     referrerPolicy="no-referrer"
                     className="h-16 w-20 shrink-0 rounded-xl border-2 border-[#C6C0B4] object-cover sm:h-18 sm:w-24"
                   />
-                  <div>
+                  <div className="text-center sm:text-start">
                     <p className="text-[12px] font-bold text-[#8F6309]">
-                      {selectedApt.categoryLabel}
+                      {selectedApartments.length > 1
+                        ? isArabic
+                          ? `حجز جماعي (${formatAptCountLabel(selectedApartments.length, true)})`
+                          : `Multi-unit (${selectedApartments.length} apartments)`
+                        : primaryApt.categoryLabel}
                     </p>
-                    <h2 className="text-[19px] font-bold text-[#232427] tabular-nums sm:text-[22px]">
-                      {selectedApt.name}
+                    <h2 className="text-[18px] font-bold text-[#232427] tabular-nums sm:text-[21px]">
+                      {selectedApartments.length > 1
+                        ? selectedApartments.map((a) => a.name).join(' · ')
+                        : primaryApt.name}
                     </h2>
                     <p className="text-[13px] font-semibold text-[#55565C] tabular-nums">
-                      {selectedApt.nightlyPrice} {t.currency} / {t.perNight}
+                      {totalNightlyPrice} {t.currency} / {t.perNight}
+                      {selectedApartments.length > 1
+                        ? isArabic
+                          ? ' (إجمالي الشقق معاً)'
+                          : ' (combined rate)'
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -610,7 +1088,11 @@ export function BookingPage({
                   }}
                   className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white px-5 py-1.5 text-[13.5px] font-bold text-[#232427] transition-colors hover:bg-[#F3F1EC]"
                 >
-                  {t.step2.changeAptCta}
+                  {selectedApartments.length > 1
+                    ? isArabic
+                      ? 'تغيير الشقق'
+                      : 'Change Apartments'
+                    : t.step2.changeAptCta}
                 </button>
               </div>
 
@@ -621,39 +1103,72 @@ export function BookingPage({
                     <Calendar className="h-5 w-5 text-[#BD7F01]" strokeWidth={2.2} />
                     <span>{t.step2.title}</span>
                   </h3>
-                  <p className="mx-auto mt-1.5 max-w-[56ch] text-[13.5px] leading-[1.8] text-[#4E4F54] sm:text-[14.5px]">
+                  <p className="mx-auto mt-1.5 max-w-[56ch] text-[13.5px] font-medium leading-[1.8] text-[#4E4F54] sm:text-[14.5px]">
                     {t.step2.subtitle}
                   </p>
                 </div>
 
-                {/* Year Selector */}
-                <div className="mt-6 border-t-2 border-[#E4E0D7] pt-5">
-                  <p className="text-[12.5px] font-bold text-[#5D5E64]">
-                    {t.step2.yearLabel}
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {availableYears.map((yr) => {
-                      const active = calYear === yr;
-                      return (
-                        <button
-                          key={yr}
-                          type="button"
-                          onClick={() => {
-                            setCalYear(yr);
-                            if (yr === todayInfo.year && calMonth < todayInfo.month) {
-                              setCalMonth(todayInfo.month);
-                            }
-                          }}
-                          className={`min-h-[40px] cursor-pointer rounded-full border-2 px-5 py-1.5 text-[14px] font-bold tabular-nums transition-colors ${
-                            active
-                              ? 'border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] text-[#1B1B1D]'
-                              : 'border-[#C6C0B4] bg-[#FAF9F6] text-[#2B2C30] hover:border-[#3A3B3F]'
-                          }`}
-                        >
-                          {yr}
-                        </button>
-                      );
-                    })}
+                {/* YEAR DROPDOWN SELECTOR (current year → 2035) */}
+                <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t-2 border-[#E4E0D7] pt-5 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="text-[13px] font-bold text-[#232427]">{t.step2.yearLabel}</p>
+                    <p className="text-[12px] font-medium text-[#64656B]">
+                      {isArabic
+                        ? `اضغط لاختيار السنة (${todayInfo.year} – ${LAST_BOOKABLE_YEAR})`
+                        : `Click to choose a year (${todayInfo.year} – ${LAST_BOOKABLE_YEAR})`}
+                    </p>
+                  </div>
+
+                  <div ref={yearDropdownRef} className="relative w-full sm:w-[190px]">
+                    <button
+                      type="button"
+                      onClick={() => setIsYearMenuOpen((prev) => !prev)}
+                      aria-haspopup="listbox"
+                      aria-expanded={isYearMenuOpen}
+                      className={`flex min-h-[46px] w-full cursor-pointer items-center justify-between gap-2 rounded-full border-2 px-5 py-2 text-[15px] font-extrabold tabular-nums transition-colors ${
+                        isYearMenuOpen
+                          ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                          : 'border-[#C6C0B4] bg-[#FAF9F6] text-[#232427] hover:border-[#8F6309]'
+                      }`}
+                    >
+                      <span>{calYear}</span>
+                      <ChevronDown
+                        className={`h-4.5 w-4.5 text-[#8F6309] transition-transform duration-150 ${
+                          isYearMenuOpen ? 'rotate-180' : ''
+                        }`}
+                        strokeWidth={2.5}
+                      />
+                    </button>
+
+                    {isYearMenuOpen && (
+                      <ul
+                        role="listbox"
+                        aria-label={t.step2.yearLabel}
+                        className="absolute inset-x-0 top-[calc(100%+8px)] z-30 max-h-[248px] overflow-y-auto rounded-2xl border-2 border-[#C6C0B4] bg-white p-1.5 shadow-[0_18px_38px_-14px_rgba(35,36,39,0.28)]"
+                      >
+                        {availableYears.map((yr) => {
+                          const active = yr === calYear;
+                          return (
+                            <li key={yr}>
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={active}
+                                onClick={() => handleSelectYear(yr)}
+                                className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-4 py-2.5 text-[14.5px] font-bold tabular-nums transition-colors ${
+                                  active
+                                    ? 'bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_100%)] text-[#1B1B1D]'
+                                    : 'text-[#232427] hover:bg-[#FAF9F6] hover:text-[#8F6309]'
+                                }`}
+                              >
+                                <span>{yr}</span>
+                                {active && <Check className="h-4 w-4" strokeWidth={2.8} />}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </div>
                 </div>
 
@@ -748,12 +1263,7 @@ export function BookingPage({
                       return <div key={`empty-${idx}`} aria-hidden="true" />;
                     }
                     const isPast = cell.iso < todayInfo.iso;
-                    const isBooked = isApartmentDateBooked(
-                      selectedApt.number,
-                      calYear,
-                      calMonth,
-                      cell.day
-                    );
+                    const isBooked = isAnySelectedBookedOnDay(calYear, calMonth, cell.day);
                     const isCheckIn = cell.iso === checkInIso;
                     const isCheckOut = cell.iso === checkOutIso;
                     const isInRange =
@@ -812,13 +1322,61 @@ export function BookingPage({
                   {calendarHint}
                 </p>
 
+                {/* Quick Multi-Night Selector */}
+                {checkInIso && (
+                  <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-[#D7D1C5] bg-[#FAF9F6] px-4 py-3.5 sm:flex-row sm:px-5">
+                    <span className="text-[13px] font-bold text-[#232427]">
+                      {t.step2.quickNightsLabel}:
+                    </span>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => applyQuickNights(Math.max(1, (nights || 2) - 1))}
+                        disabled={nights <= 1}
+                        aria-label={isArabic ? 'تقليل الليالي' : 'Decrease nights'}
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white text-[#232427] transition-colors hover:border-[#8F6309] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-4 w-4" strokeWidth={2.5} />
+                      </button>
+
+                      {QUICK_NIGHT_PRESETS.map((preset) => {
+                        const isActive = nights === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => applyQuickNights(preset)}
+                            className={`min-h-[36px] min-w-[40px] cursor-pointer rounded-full border-2 px-3 py-1 text-[13px] font-bold tabular-nums transition-colors ${
+                              isActive
+                                ? 'border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] text-[#1B1B1D]'
+                                : 'border-[#C6C0B4] bg-white text-[#232427] hover:border-[#8F6309]'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={() => applyQuickNights((nights || 0) + 1)}
+                        aria-label={isArabic ? 'زيادة الليالي' : 'Increase nights'}
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white text-[#232427] transition-colors hover:border-[#8F6309]"
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={2.5} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Selection Summary Strip */}
                 <div className="mt-5 grid grid-cols-2 gap-3 border-t-2 border-[#C6C0B4] pt-5 sm:grid-cols-4">
                   <div className="rounded-xl border-2 border-[#E0DAD0] bg-[#FAF9F6] p-3 text-center">
                     <p className="text-[11.5px] font-semibold text-[#5D5E64]">
                       {t.step2.checkInLabel}
                     </p>
-                    <p className="mt-1 text-[13.5px] font-bold text-[#232427] tabular-nums sm:text-[14.5px]">
+                    <p dir="ltr" className="mt-1 text-[13.5px] font-bold text-[#232427] tabular-nums sm:text-[14.5px]">
                       {checkInIso ?? t.step2.notSelected}
                     </p>
                   </div>
@@ -826,7 +1384,7 @@ export function BookingPage({
                     <p className="text-[11.5px] font-semibold text-[#5D5E64]">
                       {t.step2.checkOutLabel}
                     </p>
-                    <p className="mt-1 text-[13.5px] font-bold text-[#232427] tabular-nums sm:text-[14.5px]">
+                    <p dir="ltr" className="mt-1 text-[13.5px] font-bold text-[#232427] tabular-nums sm:text-[14.5px]">
                       {checkOutIso ?? t.step2.notSelected}
                     </p>
                   </div>
@@ -835,7 +1393,7 @@ export function BookingPage({
                       {t.step2.nightsLabel}
                     </p>
                     <p className="mt-1 text-[14.5px] font-bold text-[#232427] tabular-nums">
-                      {nights > 0 ? nights : '—'}
+                      {nights > 0 ? t.step3.nightsCount(nights) : '—'}
                     </p>
                   </div>
                   <div className="rounded-xl border-2 border-[#C89119] bg-[#FBF3DC] p-3 text-center">
@@ -894,19 +1452,18 @@ export function BookingPage({
           )}
 
           {/* STEP 3 — GUEST DETAILS FORM */}
-          {step === 'details' && selectedApt && checkInIso && checkOutIso && (
+          {step === 'details' && primaryApt && checkInIso && checkOutIso && (
             <form
               onSubmit={handleSubmitDetails}
               noValidate
               className="mx-auto mt-8 max-w-5xl sm:mt-10"
             >
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-                {/* Form Fields */}
                 <div className="rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 sm:rounded-3xl sm:p-7 lg:col-span-7">
                   <h2 className="text-[22px] font-bold text-[#232427] sm:text-[25px]">
                     {t.step3.title}
                   </h2>
-                  <p className="mt-1.5 text-[14px] leading-[1.8] text-[#4E4F54]">
+                  <p className="mt-1.5 text-[14px] font-medium leading-[1.8] text-[#4E4F54]">
                     {t.step3.subtitle}
                   </p>
 
@@ -1002,7 +1559,7 @@ export function BookingPage({
                         onChange={(e) => setGuestsCount(Number(e.target.value))}
                         className="h-[46px] w-full rounded-xl border-2 border-[#C6C0B4] bg-[#FAF9F6] px-3.5 text-[14px] font-bold text-[#232427] focus:border-[#8F6309] focus:bg-white focus:outline-none"
                       >
-                        {Array.from({ length: selectedApt.guests }, (_, i) => i + 1).map(
+                        {Array.from({ length: Math.max(1, maxTotalGuests) }, (_, i) => i + 1).map(
                           (count) => (
                             <option key={count} value={count}>
                               {count}
@@ -1011,7 +1568,7 @@ export function BookingPage({
                         )}
                       </select>
                       <p className="mt-1 text-[12px] font-medium text-[#5D5E64]">
-                        {t.step3.maxGuestsHint(selectedApt.guests)}
+                        {t.step3.maxGuestsHint(maxTotalGuests)}
                       </p>
                     </div>
 
@@ -1063,38 +1620,45 @@ export function BookingPage({
 
                   <div className="mt-4 overflow-hidden rounded-2xl border-2 border-[#D7D1C5] bg-white">
                     <img
-                      src={selectedApt.image}
-                      alt={selectedApt.name}
+                      src={primaryApt.image}
+                      alt={primaryApt.name}
                       referrerPolicy="no-referrer"
                       className="aspect-[16/10] w-full object-cover"
                     />
                     <div className="p-3.5">
                       <p className="text-[12px] font-bold text-[#8F6309]">
-                        {selectedApt.categoryLabel}
+                        {selectedApartments.length > 1
+                          ? formatAptCountLabel(selectedApartments.length, isArabic)
+                          : primaryApt.categoryLabel}
                       </p>
-                      <p className="text-[18px] font-bold text-[#232427] tabular-nums">
-                        {selectedApt.name}
+                      <p className="text-[17px] font-bold text-[#232427] tabular-nums">
+                        {selectedApartments.map((a) => a.name).join(' · ')}
                       </p>
                     </div>
                   </div>
 
-                  <dl className="mt-4 divide-y divide-[#D7D1C5] text-[13.5px]">
-                    <div className="flex items-center justify-between py-2.5">
-                      <dt className="font-semibold text-[#5D5E64]">
+                  {/* Clean Check-in / Check-out Paired Tiles */}
+                  <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border-2 border-[#D7D1C5] bg-white p-3">
+                    <div className="text-center">
+                      <p className="text-[11px] font-bold text-[#8F6309]">
                         {t.step2.checkInLabel}
-                      </dt>
-                      <dd className="font-bold text-[#232427] tabular-nums">
+                      </p>
+                      <p dir="ltr" className="mt-0.5 text-[13.5px] font-extrabold text-[#232427] tabular-nums">
                         {checkInIso}
-                      </dd>
+                      </p>
                     </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <dt className="font-semibold text-[#5D5E64]">
+                    <ForwardArrow className="h-4 w-4 text-[#C89119]" strokeWidth={2.5} />
+                    <div className="text-center">
+                      <p className="text-[11px] font-bold text-[#8F6309]">
                         {t.step2.checkOutLabel}
-                      </dt>
-                      <dd className="font-bold text-[#232427] tabular-nums">
+                      </p>
+                      <p dir="ltr" className="mt-0.5 text-[13.5px] font-extrabold text-[#232427] tabular-nums">
                         {checkOutIso}
-                      </dd>
+                      </p>
                     </div>
+                  </div>
+
+                  <dl className="mt-3 divide-y divide-[#D7D1C5] text-[13.5px]">
                     <div className="flex items-center justify-between py-2.5">
                       <dt className="font-semibold text-[#5D5E64]">
                         {t.step2.nightsLabel}
@@ -1106,7 +1670,7 @@ export function BookingPage({
                     <div className="flex items-center justify-between py-2.5">
                       <dt className="font-semibold text-[#5D5E64]">{t.step3.rateLine}</dt>
                       <dd className="font-bold text-[#232427] tabular-nums">
-                        {selectedApt.nightlyPrice} {t.currency}
+                        {totalNightlyPrice} {t.currency}
                       </dd>
                     </div>
                   </dl>
@@ -1122,7 +1686,6 @@ export function BookingPage({
                 </aside>
               </div>
 
-              {/* Centered Complete Payment Button */}
               <div className="mt-8 flex flex-col items-center justify-center gap-3">
                 <button
                   type="submit"
@@ -1146,7 +1709,7 @@ export function BookingPage({
             </form>
           )}
 
-          {/* STEP 4 — SPINNING LOADER ("يرجى الانتظار") */}
+          {/* STEP 4 — SPINNING LOADER */}
           {step === 'processing' && (
             <div className="mx-auto mt-10 flex max-w-xl flex-col items-center justify-center rounded-3xl border-2 border-[#C6C0B4] bg-[#FAF9F6] px-6 py-16 text-center sm:py-20">
               <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-[#EAE3D2] bg-white shadow-sm">
@@ -1158,13 +1721,13 @@ export function BookingPage({
               <h2 className="mt-6 text-[23px] font-bold text-[#232427] sm:text-[26px]">
                 {t.step4.title}
               </h2>
-              <p className="mt-2 max-w-[40ch] text-[14.5px] leading-[1.85] text-[#55565C]">
+              <p className="mt-2 max-w-[40ch] text-[14.5px] font-medium leading-[1.85] text-[#55565C]">
                 {t.step4.subtitle}
               </p>
             </div>
           )}
 
-          {/* STEP 5 — RESERVATION COMPLETED, PAYMENT PENDING */}
+          {/* STEP 5 — RESERVATION REGISTERED */}
           {step === 'pending' && receipt && (
             <div className="mx-auto mt-10 flex max-w-xl flex-col items-center rounded-3xl border-2 border-[#C6C0B4] bg-[#FAF9F6] px-6 py-12 text-center sm:px-10 sm:py-14">
               <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#C89119] bg-[#FBF3DC] text-[#8F6309]">
@@ -1177,7 +1740,7 @@ export function BookingPage({
               <h2 className="mt-2 text-[23px] font-bold leading-snug text-[#232427] sm:text-[28px]">
                 {t.step5.title}
               </h2>
-              <p className="mt-3 max-w-[46ch] text-[14.5px] leading-[1.85] text-[#4E4F54]">
+              <p className="mt-3 max-w-[46ch] text-[14.5px] font-medium leading-[1.85] text-[#4E4F54]">
                 {t.step5.subtitle}
               </p>
 
@@ -1209,150 +1772,289 @@ export function BookingPage({
             </div>
           )}
 
-          {/* STEP 6 — VISUAL RECEIPT IMAGE & WHATSAPP HANDOFF */}
+          {/* STEP 6 — BANK TRANSFER QR + ACCOUNT DETAILS + PERFECTLY ALIGNED BOOKING SUMMARY + WHATSAPP */}
           {step === 'receipt' && receipt && (
-            <div className="mx-auto mt-8 max-w-3xl sm:mt-10">
+            <div className="mx-auto mt-8 max-w-4xl sm:mt-10">
               <div className="text-center">
                 <p className="text-[13px] font-bold text-[#8F6309]">
                   {t.step6.kicker}
                 </p>
-                <h2 className="mt-1.5 text-[23px] font-bold text-[#232427] sm:text-[28px]">
+                <h2 className="mt-1.5 text-[22px] font-bold text-[#232427] sm:text-[28px]">
                   {t.step6.title}
                 </h2>
-                <p className="mx-auto mt-2 max-w-[54ch] text-[14.5px] leading-[1.85] text-[#4E4F54]">
+                <p className="mx-auto mt-2.5 max-w-[60ch] text-[14px] font-medium leading-[1.85] text-[#4E4F54] sm:text-[15px]">
                   {t.step6.subtitle}
                 </p>
               </div>
 
-              {/* Clean Light Printable Receipt Card */}
-              <div className="mt-7 rounded-3xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-5 sm:p-8">
-                <div className="flex flex-col items-center border-b-2 border-[#C6C0B4] pb-6 text-center">
-                  {!logoError ? (
-                    <img
-                      src="/assets/aistudio/image_21a0227c.png"
-                      alt="Bram Hotel & Suites"
-                      referrerPolicy="no-referrer"
-                      onError={() => setLogoError(true)}
-                      className="h-auto w-[156px] object-contain sm:w-[184px]"
-                    />
-                  ) : (
-                    <span className="text-xl font-bold text-[#232427]">
-                      {t.step6.propertyName}
-                    </span>
-                  )}
-
-                  <h3 className="mt-3 text-[19px] font-bold text-[#232427] sm:text-[22px]">
-                    {t.step6.receiptTitle}
-                  </h3>
-                  <p className="mt-1 text-[13px] font-medium text-[#55565C]">
-                    {t.step6.propertyAddress}
-                  </p>
-                  <span className="mt-3 inline-flex rounded-full border-2 border-[#C89119] bg-[#FBF3DC] px-4 py-1 text-[12.5px] font-bold text-[#8F6309]">
-                    {t.step6.receiptStatus}
-                  </span>
-                </div>
-
-                <dl className="mt-5 grid grid-cols-1 gap-x-8 rounded-2xl border-2 border-[#D7D1C5] bg-white px-5 py-2 sm:grid-cols-2">
-                  {[
-                    { k: t.step6.labels.reference, v: receipt.reference, ltr: true },
-                    {
-                      k: t.step6.labels.apartment,
-                      v: `${receipt.apartmentName} · ${receipt.categoryLabel}`,
-                    },
-                    { k: t.step6.labels.guestName, v: receipt.guestName },
-                    { k: t.step6.labels.phone, v: receipt.guestPhone, ltr: true },
-                    { k: t.step6.labels.idNumber, v: receipt.guestIdNumber, ltr: true },
-                    { k: t.step6.labels.checkIn, v: receipt.checkInIso, ltr: true },
-                    { k: t.step6.labels.checkOut, v: receipt.checkOutIso, ltr: true },
-                    { k: t.step6.labels.nights, v: String(receipt.nights) },
-                    { k: t.step6.labels.guests, v: String(receipt.guestsCount) },
-                    { k: t.step6.labels.arrivalTime, v: receipt.arrivalTime },
-                    { k: t.step6.labels.issuedAt, v: receipt.createdAtLabel, ltr: true },
-                  ].map((row) => (
-                    <div
-                      key={row.k}
-                      className="flex items-center justify-between gap-3 border-b border-[#EAE5DC] py-3 text-[13.5px]"
+              <div className="mt-7 rounded-3xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:p-7">
+                {/* 1. Prominent Booking Reference Card */}
+                <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border-2 border-[#C89119] bg-white p-5 sm:flex-row sm:px-6">
+                  <div className="text-center sm:text-start">
+                    <p className="text-[12px] font-bold text-[#8F6309]">
+                      {t.step6.refTitle}
+                    </p>
+                    <p
+                      dir="ltr"
+                      className="mt-1 text-[24px] font-extrabold tracking-wider text-[#232427] tabular-nums sm:text-[28px]"
                     >
-                      <dt className="font-semibold text-[#5D5E64]">{row.k}</dt>
-                      <dd
-                        dir={row.ltr ? 'ltr' : undefined}
-                        className="font-bold text-[#232427] tabular-nums"
-                      >
-                        {row.v}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                      {receipt.reference}
+                    </p>
+                    <span className="mt-1.5 inline-flex rounded-full border border-[#C89119]/60 bg-[#FBF3DC] px-3 py-0.5 text-[11.5px] font-bold text-[#8F6309]">
+                      {t.step6.statusLabel}
+                    </span>
+                  </div>
 
-                <div className="mt-4 flex items-center justify-between rounded-2xl border-2 border-[#C89119] bg-[#FBF3DC] px-5 py-4">
-                  <span className="text-[15px] font-bold text-[#5C4005]">
-                    {t.step6.labels.total}
-                  </span>
-                  <span className="text-[22px] font-bold text-[#232427] tabular-nums sm:text-[25px]">
-                    {receipt.totalPrice} {t.currency}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyValue(
+                        receipt.reference,
+                        'ref',
+                        isArabic ? 'تم نسخ رقم الحجز' : 'Booking reference copied'
+                      )
+                    }
+                    className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 py-2 text-[13.5px] font-bold transition-colors ${
+                      copiedField === 'ref'
+                        ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                        : 'border-[#3A3B3F] bg-white text-[#232427] hover:bg-[#FAF9F6]'
+                    }`}
+                  >
+                    {copiedField === 'ref' ? (
+                      <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+                    ) : (
+                      <Copy className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+                    )}
+                    <span>
+                      {copiedField === 'ref' ? t.step6.copiedShort : t.step6.copyRefCta}
+                    </span>
+                  </button>
                 </div>
 
-                {/* Primary Actions: WhatsApp + Download/Share PNG Receipt */}
-                <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap">
+                {/* 2. QR Code + Official Bank Details + Redesigned Summary Grid */}
+                <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+                  {/* QR Transfer Card */}
+                  <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 text-center lg:col-span-5">
+                    <div className="inline-flex items-center gap-2 text-[14.5px] font-bold text-[#232427]">
+                      <QrCode className="h-4.5 w-4.5 text-[#BD7F01]" strokeWidth={2.3} />
+                      <span>{t.step6.qrTitle}</span>
+                    </div>
+                    <p className="mt-1 text-[12.5px] font-medium leading-relaxed text-[#5D5E64]">
+                      {t.step6.qrSubtitle}
+                    </p>
+
+                    <div className="mt-4 w-full max-w-[230px] overflow-hidden rounded-2xl border-2 border-[#D7D1C5] bg-white p-3 shadow-xs">
+                      {!qrImgError ? (
+                        <img
+                          src={BRAM_BANK_INFO.qrImagePath}
+                          alt={t.step6.qrTitle}
+                          onError={() => setQrImgError(true)}
+                          className="aspect-square w-full object-contain"
+                        />
+                      ) : (
+                        <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 bg-[#FAF9F6] text-[#8F6309]">
+                          <QrCode className="h-12 w-12" strokeWidth={1.6} />
+                          <span className="text-[12px] font-bold">
+                            {isArabic ? 'رمز التحويل' : 'Transfer QR'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Official Bank Details & Perfectly Aligned Summary */}
+                  <div className="flex flex-col justify-between gap-4 lg:col-span-7">
+                    <div className="rounded-2xl border-2 border-[#C6C0B4] bg-white p-5">
+                      <div className="flex items-center gap-2 border-b-2 border-[#EAE5DC] pb-3">
+                        <Landmark className="h-5 w-5 text-[#BD7F01]" strokeWidth={2.2} />
+                        <h3 className="text-[16px] font-bold text-[#232427]">
+                          {t.step6.bankSectionTitle}
+                        </h3>
+                      </div>
+
+                      <div className="mt-4 space-y-3.5">
+                        {/* Account Number */}
+                        <div className="flex flex-col justify-between gap-2.5 rounded-xl border-2 border-[#D7D1C5] bg-[#FAF9F6] p-3.5 sm:flex-row sm:items-center">
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-bold text-[#5D5E64]">
+                              {t.step6.accountNumberLabel}
+                            </p>
+                            <p
+                              dir="ltr"
+                              className="mt-0.5 break-all text-start text-[15px] font-extrabold tracking-wide text-[#232427] tabular-nums sm:text-[16px]"
+                            >
+                              {BRAM_BANK_INFO.accountNumber}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyValue(
+                                BRAM_BANK_INFO.accountNumber,
+                                'account',
+                                isArabic ? 'تم نسخ رقم الحساب' : 'Account number copied'
+                              )
+                            }
+                            className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                              copiedField === 'account'
+                                ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                                : 'border-[#3A3B3F] bg-white text-[#232427] hover:bg-[#F3F0E8]'
+                            }`}
+                          >
+                            {copiedField === 'account' ? (
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
+                            )}
+                            <span>
+                              {copiedField === 'account'
+                                ? t.step6.copiedShort
+                                : t.step6.copyLabel}
+                            </span>
+                          </button>
+                        </div>
+
+                        {/* IBAN */}
+                        <div className="flex flex-col justify-between gap-2.5 rounded-xl border-2 border-[#D7D1C5] bg-[#FAF9F6] p-3.5 sm:flex-row sm:items-center">
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-bold text-[#5D5E64]">
+                              {t.step6.ibanLabel}
+                            </p>
+                            <p
+                              dir="ltr"
+                              className="mt-0.5 break-all text-start text-[15px] font-extrabold tracking-wide text-[#232427] tabular-nums sm:text-[16px]"
+                            >
+                              {BRAM_BANK_INFO.iban}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyValue(
+                                BRAM_BANK_INFO.iban,
+                                'iban',
+                                isArabic ? 'تم نسخ رقم الآيبان' : 'IBAN copied'
+                              )
+                            }
+                            className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                              copiedField === 'iban'
+                                ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                                : 'border-[#3A3B3F] bg-white text-[#232427] hover:bg-[#F3F0E8]'
+                            }`}
+                          >
+                            {copiedField === 'iban' ? (
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
+                            )}
+                            <span>
+                              {copiedField === 'iban'
+                                ? t.step6.copiedShort
+                                : t.step6.copyLabel}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* REDESIGNED ARCHITECTURAL BOOKING SUMMARY — Fixed Check-in / Check-out Placement */}
+                    <div className="rounded-2xl border-2 border-[#C6C0B4] bg-white p-5">
+                      <div className="flex items-center justify-between gap-2 border-b-2 border-[#EAE5DC] pb-3">
+                        <h3 className="text-[15px] font-bold text-[#232427]">
+                          {t.step6.summaryTitle}
+                        </h3>
+                        <span className="rounded-full border border-[#C89119]/60 bg-[#FBF3DC] px-3 py-0.5 text-[11.5px] font-bold text-[#8F6309] tabular-nums">
+                          {t.step3.nightsCount(receipt.nights)}
+                        </span>
+                      </div>
+
+                      {/* Side-by-side Check-in → Check-out Timeline Strip (100% aligned in RTL & LTR) */}
+                      <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 rounded-2xl border-2 border-[#D7D1C5] bg-[#FAF9F6] px-3 py-3.5 sm:px-4">
+                        <div className="text-center">
+                          <p className="text-[11.5px] font-bold text-[#8F6309]">
+                            {t.step6.labels.checkIn}
+                          </p>
+                          <p
+                            dir="ltr"
+                            className="mt-1 inline-block text-[14px] font-extrabold tracking-wide text-[#232427] tabular-nums sm:text-[15.5px]"
+                          >
+                            {receipt.checkInIso}
+                          </p>
+                        </div>
+
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#C89119]/60 bg-white text-[#8F6309]">
+                          <ForwardArrow className="h-4 w-4" strokeWidth={2.5} />
+                        </div>
+
+                        <div className="text-center">
+                          <p className="text-[11.5px] font-bold text-[#8F6309]">
+                            {t.step6.labels.checkOut}
+                          </p>
+                          <p
+                            dir="ltr"
+                            className="mt-1 inline-block text-[14px] font-extrabold tracking-wide text-[#232427] tabular-nums sm:text-[15.5px]"
+                          >
+                            {receipt.checkOutIso}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Clean Key-Value Rows */}
+                      <dl className="mt-3 divide-y divide-[#EFECE4] text-[13.5px]">
+                        <div className="flex items-start justify-between gap-3 py-2.5">
+                          <dt className="shrink-0 font-semibold text-[#5D5E64]">
+                            {receipt.apartmentsList.length > 1
+                              ? isArabic
+                                ? `الشقق (${receipt.apartmentsList.length})`
+                                : `Apartments (${receipt.apartmentsList.length})`
+                              : t.step6.labels.apartment}
+                          </dt>
+                          <dd className="text-end font-bold text-[#232427] tabular-nums">
+                            {receipt.apartmentName}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 py-2.5">
+                          <dt className="shrink-0 font-semibold text-[#5D5E64]">
+                            {t.step6.labels.guestName}
+                          </dt>
+                          <dd className="truncate text-end font-bold text-[#232427]">
+                            {receipt.guestName}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-3 flex items-center justify-between rounded-xl border-2 border-[#C89119] bg-[#FBF3DC] px-4 py-3.5">
+                        <span className="text-[13.5px] font-bold text-[#5C4005]">
+                          {t.step6.labels.total}
+                        </span>
+                        <span className="text-[20px] font-extrabold text-[#232427] tabular-nums sm:text-[22px]">
+                          {receipt.totalPrice} {t.currency}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Prominent WhatsApp Confirmation Button */}
+                <div className="mt-6 flex flex-col items-center rounded-2xl border-2 border-[#D7D1C5] bg-white p-5 text-center sm:p-6">
                   <a
                     href={buildWhatsAppUrl(t.step6.whatsappMessage(receipt))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-6 py-2.5 text-[14.5px] font-bold text-[#1B1B1D] transition-transform hover:-translate-y-0.5 active:scale-[0.985] sm:min-w-[230px]"
+                    className="inline-flex min-h-[54px] w-full max-w-[380px] items-center justify-center gap-2.5 rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-7 py-3 text-[15.5px] font-extrabold text-[#1B1B1D] shadow-[0_10px_24px_-10px_rgba(166,114,10,0.48)] transition-transform hover:-translate-y-0.5 active:scale-[0.985]"
                   >
                     <WhatsAppIcon className="h-5 w-5 shrink-0" />
                     <span>{t.step6.whatsappCta}</span>
                   </a>
 
-                  <button
-                    type="button"
-                    disabled={isGeneratingPng}
-                    onClick={handleDownloadReceipt}
-                    className="inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-6 py-2.5 text-[14px] font-bold text-[#232427] transition-colors hover:bg-[#F3F1EC] disabled:opacity-60"
-                  >
-                    <Download className="h-4.5 w-4.5 shrink-0" strokeWidth={2.2} />
-                    <span>{t.step6.downloadReceiptCta}</span>
-                  </button>
-
-                  {canShareReceiptFile && (
-                    <button
-                      type="button"
-                      onClick={handleShareReceipt}
-                      className="inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-6 py-2.5 text-[14px] font-bold text-[#232427] transition-colors hover:bg-[#F3F1EC]"
-                    >
-                      <Share2 className="h-4.5 w-4.5 shrink-0" strokeWidth={2.2} />
-                      <span>{t.step6.shareReceiptCta}</span>
-                    </button>
-                  )}
-                </div>
-
-                <p className="mt-4 text-center text-[12.5px] leading-relaxed font-medium text-[#55565C]">
-                  {t.step6.attachHint}
-                </p>
-
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t-2 border-[#D7D1C5] pt-5">
-                  <button
-                    type="button"
-                    onClick={handleCopyDetails}
-                    className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border-2 px-5 py-1.5 text-[13px] font-bold transition-colors ${
-                      isCopied
-                        ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
-                        : 'border-[#C6C0B4] bg-white text-[#232427] hover:border-[#3A3B3F]'
-                    }`}
-                  >
-                    {isCopied ? (
-                      <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-                    ) : (
-                      <Copy className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-                    )}
-                    <span>{isCopied ? t.step6.copiedNotice : t.step6.copyDetailsCta}</span>
-                  </button>
+                  <p className="mt-3 max-w-[54ch] text-[12.5px] font-medium leading-[1.85] text-[#55565C]">
+                    {t.step6.attachHint}
+                  </p>
 
                   <button
                     type="button"
                     onClick={handleStartOver}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#C6C0B4] bg-white px-5 py-1.5 text-[13px] font-bold text-[#4E4F54] hover:border-[#3A3B3F]"
+                    className="mt-5 inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#C6C0B4] bg-[#FAF9F6] px-5 py-1.5 text-[13px] font-bold text-[#3A3B3F] transition-colors hover:border-[#3A3B3F] hover:bg-white"
                   >
                     <RotateCcw className="h-4 w-4 shrink-0" strokeWidth={2.2} />
                     <span>{t.step6.newBookingCta}</span>
@@ -1364,7 +2066,6 @@ export function BookingPage({
         </div>
       </section>
 
-      {/* SHARED FOOTER */}
       <BramFooter lang={lang} />
     </div>
   );

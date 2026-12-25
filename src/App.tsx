@@ -7,6 +7,9 @@ import { CarsPage } from './components/CarsPage';
 import { HomePage } from './components/HomePage';
 import { BookingPage } from './components/BookingPage';
 import { LoadingScreen } from './components/LoadingScreen';
+import { ScrollControls } from './components/ScrollControls';
+import { AdminAuthModal } from './components/admin/AdminAuthModal';
+import { AdminPanel } from './components/admin/AdminPanel';
 import type { ContactLang } from './data/contactContent';
 import type { OfferItem } from './data/offersContent';
 
@@ -19,6 +22,8 @@ export default function App() {
   const [isBookingView, setIsBookingView] = useState(false);
   const [bookingAptId, setBookingAptId] = useState<string | null>(null);
   const [bookingSessionKey, setBookingSessionKey] = useState(0);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [isAdminView, setIsAdminView] = useState(false);
 
   const handleLoaderComplete = useCallback(() => {
     setShowLoader(false);
@@ -69,12 +74,24 @@ export default function App() {
     scrollTopSmooth();
   }
 
+  if (isAdminView) {
+    return (
+      <AdminPanel
+        onExit={() => {
+          setIsAdminView(false);
+          scrollTopSmooth();
+        }}
+      />
+    );
+  }
+
   return (
     <div id="top" className="min-h-screen bg-white" dir="rtl">
       <Navbar
         activeTab={isBookingView ? undefined : activeTab}
         onNavigate={handleBottomTabChange}
         onBookClick={handleBookClick}
+        onOpenAdmin={() => setIsAdminModalOpen(true)}
         onLanguageChange={handleLanguageChange}
       />
 
@@ -157,10 +174,22 @@ export default function App() {
         </div>
       )}
 
+      <ScrollControls lang={siteLang} hidden={showLoader} />
+
       <BottomNavbar
         activeTab={isBookingView ? undefined : activeTab}
         onTabChange={handleBottomTabChange}
         onBookNowClick={handleBookClick}
+      />
+
+      <AdminAuthModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        onAuthenticated={() => {
+          setIsAdminModalOpen(false);
+          setIsAdminView(true);
+          scrollTopSmooth();
+        }}
       />
 
       {showLoader && (

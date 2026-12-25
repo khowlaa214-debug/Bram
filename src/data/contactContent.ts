@@ -2,6 +2,16 @@ export type ContactLang = 'ar' | 'en';
 
 export const BRAM_PHONE_LOCAL = '0556993366';
 export const BRAM_WHATSAPP_INTL = '+966556993366';
+export const BRAM_PHONE_SECONDARY_LOCAL = '0590666613';
+export const BRAM_WHATSAPP_SECONDARY_INTL = '+966590666613';
+export const BRAM_EMAIL = 'bramsuites@gmail.com';
+
+export interface PhoneLineItem {
+  id: string;
+  label: string;
+  local: string;
+  intl: string;
+}
 
 export interface BranchItem {
   id: string;
@@ -22,6 +32,21 @@ export interface ContactDictionary {
     description: string;
     whatsappCta: string;
     callCta: string;
+  };
+  channels: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    whatsappCta: string;
+    callCta: string;
+    copyCta: string;
+    copiedLabel: string;
+    emailLabel: string;
+    emailCta: string;
+    copyEmailCta: string;
+    emailCopiedLabel: string;
+    socialTitle: string;
+    phones: PhoneLineItem[];
   };
   reception: {
     hoursKicker: string;
@@ -51,6 +76,34 @@ export const CONTACT_CONTENT: Record<ContactLang, ContactDictionary> = {
         'فريق الاستقبال في برام جاهز للرد على استفساراتك حول الشقق المتاحة، تأكيد الحجوزات، وتنظيم تفاصيل وصولك في أي وقت على مدار اليوم.',
       whatsappCta: 'مراسلة عبر واتساب',
       callCta: 'اتصال مباشر',
+    },
+    channels: {
+      kicker: 'أرقامنا وبريدنا الإلكتروني',
+      title: 'قنوات التواصل الرسمية',
+      subtitle: 'تواصل معنا اتصالاً أو عبر واتساب على أي من الرقمين، أو أرسل رسالة إلى بريدنا الإلكتروني.',
+      whatsappCta: 'واتساب',
+      callCta: 'اتصال',
+      copyCta: 'نسخ',
+      copiedLabel: 'تم النسخ',
+      emailLabel: 'البريد الإلكتروني',
+      emailCta: 'إرسال بريد',
+      copyEmailCta: 'نسخ البريد',
+      emailCopiedLabel: 'تم نسخ البريد',
+      socialTitle: 'تابعنا على المنصات الاجتماعية',
+      phones: [
+        {
+          id: 'primary',
+          label: 'رقم التواصل الأول',
+          local: BRAM_PHONE_LOCAL,
+          intl: BRAM_WHATSAPP_INTL,
+        },
+        {
+          id: 'secondary',
+          label: 'رقم التواصل الثاني',
+          local: BRAM_PHONE_SECONDARY_LOCAL,
+          intl: BRAM_WHATSAPP_SECONDARY_INTL,
+        },
+      ],
     },
     reception: {
       hoursKicker: 'ساعات الخدمة',
@@ -94,6 +147,34 @@ export const CONTACT_CONTENT: Record<ContactLang, ContactDictionary> = {
         'Our reception team at Bram is ready to help with apartment availability, direct bookings, and arrival details at any hour of the day.',
       whatsappCta: 'Message on WhatsApp',
       callCta: 'Call Directly',
+    },
+    channels: {
+      kicker: 'Phones & Email',
+      title: 'Official Contact Channels',
+      subtitle: 'Call or message us on WhatsApp using either line, or write directly to our email.',
+      whatsappCta: 'WhatsApp',
+      callCta: 'Call',
+      copyCta: 'Copy',
+      copiedLabel: 'Copied',
+      emailLabel: 'Email Address',
+      emailCta: 'Send Email',
+      copyEmailCta: 'Copy Email',
+      emailCopiedLabel: 'Email Copied',
+      socialTitle: 'Follow Us on Social Media',
+      phones: [
+        {
+          id: 'primary',
+          label: 'Primary Contact Line',
+          local: BRAM_PHONE_LOCAL,
+          intl: BRAM_WHATSAPP_INTL,
+        },
+        {
+          id: 'secondary',
+          label: 'Secondary Contact Line',
+          local: BRAM_PHONE_SECONDARY_LOCAL,
+          intl: BRAM_WHATSAPP_SECONDARY_INTL,
+        },
+      ],
     },
     reception: {
       hoursKicker: 'Service Hours',

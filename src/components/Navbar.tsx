@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Globe,
   Home,
+  Lock,
   MapPin,
   Phone,
   X,
@@ -30,7 +31,7 @@ const DRAWER_LINKS: {
   {
     id: 'cars',
     label: 'الشقق',
-    subtitle: 'استعراض الشقق العشر وصورها وتفاصيلها',
+    subtitle: 'استعراض ٧٧ شقة وصورها وتفاصيلها',
     icon: Building2,
   },
   {
@@ -51,6 +52,7 @@ export interface NavbarProps {
   activeTab?: DrawerNavTab;
   onNavigate?: (tab: DrawerNavTab) => void;
   onBookClick?: () => void;
+  onOpenAdmin?: () => void;
   onLanguageChange?: (lang: LanguageCode) => void;
   defaultLanguage?: LanguageCode;
 }
@@ -182,6 +184,7 @@ export function Navbar({
   activeTab = 'home',
   onNavigate,
   onBookClick,
+  onOpenAdmin,
   onLanguageChange,
   defaultLanguage = 'ar',
 }: NavbarProps) {
@@ -339,7 +342,7 @@ export function Navbar({
                   aria-controls="alsadara-lang-menu"
                   className={`inline-flex h-[32px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border px-2 text-[10.5px] font-bold tracking-wide transition-all duration-180 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBC35F] min-[412px]:h-[34px] min-[412px]:px-2.5 sm:h-[36px] sm:gap-1.5 sm:px-3 sm:text-[11.5px] md:h-[40px] md:px-3.5 md:text-[12.5px] lg:h-[44px] lg:gap-2 lg:px-4 lg:text-[13px] ${
                     isLangOpen
-                      ? 'border-[#EBC35F] bg-[#48494E] text-[#F2D785] shadow-[0_0_12px_rgba(216,164,48,0.28),inset_0_1px_0_rgba(255,248,224,0.24)]'
+                      ? 'border-[#EBC35F] bg-[#48494E] text-[#F2D785] shadow-[0_0_12px_rgba(216, 164, 48,0.28),inset_0_1px_0_rgba(255, 248, 224,0.24)]'
                       : 'border-[#C89119]/65 bg-[#3A3B3F]/88 text-[#F4EFE6] shadow-[inset_0_1px_0_rgba(244,239,230,0.16)] hover:border-[#EBC35F] hover:bg-[#48494E] hover:text-[#F2D785]'
                   }`}
                 >
@@ -556,6 +559,30 @@ export function Navbar({
 
             {/* Drawer Footer CTA */}
             <div className="shrink-0 border-t border-[#EFEBE3] bg-[#FAF8F4] px-6 py-5">
+              {onOpenAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDrawerOpen(false);
+                    onOpenAdmin();
+                  }}
+                  className="group mb-3 flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-[#C6C0B4] bg-white px-4 py-2.5 text-start transition-all duration-150 hover:border-[#8F6309] hover:bg-[#FBF3DC]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C89119]"
+                >
+                  <span className="flex items-center gap-3">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#C89119]/40 bg-[#FAF7F1] text-[#8F6309] transition-colors group-hover:bg-[#E6BF5A]/30">
+                      <Lock className="h-4 w-4" strokeWidth={2.3} />
+                    </span>
+                    <span className="text-[14px] font-extrabold text-[#232427]">
+                      لوحة الإدارة
+                    </span>
+                  </span>
+                  <ChevronLeft
+                    className="h-4 w-4 text-[#4F5055]/45 transition-transform duration-150 group-hover:-translate-x-0.5 group-hover:text-[#8F6309]"
+                    strokeWidth={2.4}
+                  />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {

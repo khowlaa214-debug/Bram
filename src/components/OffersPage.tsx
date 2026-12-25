@@ -148,7 +148,7 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
   }
 
   async function handleCopyAddress() {
-    const text = t.addressText;
+    const text = BRAM_MAPS_URL;
     let copied = false;
 
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -177,8 +177,8 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
     } else {
       onActionNotice(
         isArabic
-          ? `تعذّر النسخ التلقائي — العنوان: ${text}`
-          : `Auto-copy blocked — Address: ${text}`
+          ? `تعذّر النسخ التلقائي — رابط الموقع: ${text}`
+          : `Auto-copy blocked — Map link: ${text}`
       );
     }
   }
@@ -218,7 +218,7 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
               className="mt-6 h-[2px] w-20 rounded-full bg-gradient-to-r from-transparent via-[#BD7F01] to-transparent sm:w-24"
             />
 
-            <p className="mt-6 max-w-[58ch] text-[15px] leading-[1.9] text-[#4E4F54] sm:text-[16.5px] md:text-[17px]">
+            <p className="mt-6 max-w-[58ch] text-[15px] font-medium leading-[1.9] text-[#4E4F54] sm:text-[16.5px] md:text-[17px]">
               {t.hero.description}
             </p>
 
@@ -228,7 +228,7 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
                 href={BRAM_MAPS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-7 py-2.5 text-[14.5px] font-bold text-[#1B1B1D] shadow-[0_8px_20px_-8px_rgba(166,114,10,0.44)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3A3B3F]"
+                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-7 py-2.5 text-[14.5px] font-bold text-[#1B1B1D] shadow-[0_8px_20px_-8px_rgba(166, 114, 10,0.44)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3A3B3F]"
               >
                 <MapPin className="h-4.5 w-4.5 shrink-0" strokeWidth={2.2} />
                 <span>{t.hero.openMapsCta}</span>
@@ -251,8 +251,8 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
                 <span>
                   {isAddressCopied
                     ? isArabic
-                      ? 'تم نسخ العنوان'
-                      : 'Address Copied'
+                      ? 'تم نسخ الرابط'
+                      : 'Link Copied'
                     : t.hero.copyAddressCta}
                 </span>
               </button>
@@ -261,19 +261,22 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
         </div>
       </section>
 
-      {/* 2. QUICK DISTANCES STRIP — Inset horizontal dividers */}
-      <section className="bg-white px-4 py-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-[1140px] border-y-2 border-[#C6C0B4] py-7 sm:py-8">
-          <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4 lg:gap-x-8">
+      {/* 2. QUICK DISTANCES BOX — Matches ContactPage Official Channels container */}
+      <section className="bg-white px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <div className="mx-auto max-w-[1140px] rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:rounded-3xl sm:p-6 lg:p-7">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
             {t.quickDistances.map((item) => (
-              <div key={item.label} className="text-center lg:text-start">
-                <p className="text-[22px] font-bold tracking-tight text-[#232427] tabular-nums sm:text-[26px]">
+              <div
+                key={item.label}
+                className="flex flex-col justify-center rounded-2xl border-2 border-[#C6C0B4] bg-white p-4 text-center sm:p-5 lg:text-start"
+              >
+                <p className="text-[20px] font-bold tracking-tight text-[#232427] tabular-nums sm:text-[24px] lg:text-[26px]">
                   {item.value}
                 </p>
-                <p className="mt-1 text-[14px] font-bold text-[#8F6309] sm:text-[14.5px]">
+                <p className="mt-1 text-[13.5px] font-bold text-[#8F6309] sm:text-[14.5px]">
                   {item.label}
                 </p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#55565C] sm:text-[13px]">
+                <p className="mt-0.5 text-[12px] font-medium leading-relaxed text-[#55565C] sm:text-[13px]">
                   {item.detail}
                 </p>
               </div>
@@ -326,7 +329,7 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
               <h2 className="mt-1.5 text-[24px] font-bold tracking-tight text-[#232427] sm:text-[30px]">
                 {t.places.title}
               </h2>
-              <p className="mt-2 text-[14.5px] leading-[1.85] text-[#4E4F54] sm:text-[15.5px]">
+              <p className="mt-2 text-[14.5px] font-medium leading-[1.85] text-[#4E4F54] sm:text-[15.5px]">
                 {t.places.subtitle}
               </p>
             </div>
@@ -394,7 +397,7 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
                 }`}
               >
                 <div
-                  className="h-full rounded-full bg-[linear-gradient(90deg,#A27008_0%,#C89119_45%,#E6BF5A_100%)] shadow-[0_0_8px_rgba(200,145,25,0.38)] transition-[inset-inline-start,width] duration-150 ease-out"
+                  className="h-full rounded-full bg-[linear-gradient(90deg,#A27008_0%,#C89119_45%,#E6BF5A_100%)] shadow-[0_0_8px_rgba(200, 145, 25,0.38)] transition-[inset-inline-start,width] duration-150 ease-out"
                   style={{
                     width: `${filterScrollState.thumbPct}%`,
                     position: 'absolute',
@@ -447,7 +450,7 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
                     {place.name}
                   </h3>
 
-                  <p className="mt-2 text-[14px] leading-[1.82] text-[#4E4F54]">
+                  <p className="mt-2 text-[14px] font-medium leading-[1.82] text-[#4E4F54]">
                     {place.description}
                   </p>
                 </div>
@@ -474,10 +477,10 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
         </div>
       </section>
 
-      {/* 5. ARRIVAL HIGHLIGHTS — Clean 3-column typographic band */}
+      {/* 5. ARRIVAL HIGHLIGHTS — Refined light cards matching Official Channels box */}
       <section className="bg-white px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8">
-        <div className="mx-auto max-w-[1140px] border-t-2 border-[#C6C0B4] pt-10">
-          <div className="max-w-2xl">
+        <div className="mx-auto max-w-[1140px] rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-5 sm:rounded-3xl sm:p-8 lg:p-10">
+          <div className="max-w-2xl text-center sm:text-start">
             <p className="text-[13px] font-semibold tracking-wide text-[#8F6309]">
               {t.arrivalGuide.kicker}
             </p>
@@ -486,19 +489,19 @@ export function OffersPage({ lang, onActionNotice }: OffersPageProps) {
             </h2>
           </div>
 
-          <div className="mt-7 grid grid-cols-1 gap-7 md:grid-cols-3 md:gap-8">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-7 md:grid-cols-3 lg:gap-5">
             {t.arrivalGuide.items.map((item) => (
               <div
                 key={item.number}
-                className="border-t-2 border-[#D7D1C5] pt-4 md:border-t-0 md:border-s-2 md:pt-0 md:ps-6"
+                className="flex flex-col rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 text-center sm:p-6 sm:text-start"
               >
-                <span className="text-[13px] font-bold text-[#BD7F01] tabular-nums">
+                <span className="text-[13.5px] font-bold text-[#BD7F01] tabular-nums">
                   {item.number}
                 </span>
-                <h3 className="mt-1.5 text-[17px] font-bold text-[#232427]">
+                <h3 className="mt-2 text-[17px] font-bold text-[#232427]">
                   {item.title}
                 </h3>
-                <p className="mt-2 text-[14px] leading-[1.85] text-[#4E4F54]">
+                <p className="mt-2 text-[14px] font-medium leading-[1.85] text-[#4E4F54]">
                   {item.description}
                 </p>
               </div>

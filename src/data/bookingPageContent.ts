@@ -8,11 +8,19 @@ export type BookingStepId =
   | 'pending'
   | 'receipt';
 
+export interface ReceiptApartmentEntry {
+  number: number;
+  name: string;
+  categoryLabel: string;
+  nightlyPrice: number;
+}
+
 export interface ReceiptData {
   reference: string;
   apartmentName: string;
   apartmentNumber: number;
   categoryLabel: string;
+  apartmentsList: ReceiptApartmentEntry[];
   checkInIso: string;
   checkOutIso: string;
   nights: number;
@@ -25,6 +33,19 @@ export interface ReceiptData {
   arrivalTime: string;
   notes: string;
   createdAtLabel: string;
+}
+
+export const BRAM_BANK_INFO = {
+  accountNumber: '694000010006080665868',
+  iban: 'SA5580000694608010665868',
+  qrImagePath: '/assets/aistudio/WhatsApp_Image_2026-12-25_at_9.22.40_PM_072db38c.jpeg',
+} as const;
+
+export function addDaysIso(iso: string, days: number): string {
+  const base = parseIsoDate(iso);
+  if (!base) return iso;
+  base.setDate(base.getDate() + days);
+  return formatIsoDate(base.getFullYear(), base.getMonth(), base.getDate());
 }
 
 export interface BookingPageDictionary {
@@ -40,6 +61,9 @@ export interface BookingPageDictionary {
   step1: {
     title: string;
     subtitle: string;
+    countTitle: string;
+    countSubtitle: string;
+    continueMultiCta: (count: number) => string;
   };
   step2: {
     title: string;
@@ -54,6 +78,7 @@ export interface BookingPageDictionary {
     hintPickCheckOut: string;
     hintRangeBlocked: string;
     hintReady: string;
+    quickNightsLabel: string;
     checkInLabel: string;
     checkOutLabel: string;
     nightsLabel: string;
@@ -108,30 +133,26 @@ export interface BookingPageDictionary {
     kicker: string;
     title: string;
     subtitle: string;
-    receiptTitle: string;
-    receiptStatus: string;
-    propertyName: string;
-    propertyAddress: string;
+    refTitle: string;
+    copyRefCta: string;
+    copiedShort: string;
+    statusLabel: string;
+    qrTitle: string;
+    qrSubtitle: string;
+    bankSectionTitle: string;
+    accountNumberLabel: string;
+    ibanLabel: string;
+    copyLabel: string;
+    summaryTitle: string;
     labels: {
-      reference: string;
       apartment: string;
       guestName: string;
-      phone: string;
-      idNumber: string;
       checkIn: string;
       checkOut: string;
       nights: string;
-      guests: string;
-      arrivalTime: string;
       total: string;
-      issuedAt: string;
     };
     whatsappCta: string;
-    downloadReceiptCta: string;
-    shareReceiptCta: string;
-    copyDetailsCta: string;
-    copiedNotice: string;
-    downloadedNotice: string;
     attachHint: string;
     newBookingCta: string;
     whatsappMessage: (r: ReceiptData) => string;
@@ -238,7 +259,7 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       { id: 'apartment', label: 'اختيار الشقة' },
       { id: 'calendar', label: 'تقويم التوفر' },
       { id: 'details', label: 'بيانات المستأجر' },
-      { id: 'receipt', label: 'الإيصال والدفع' },
+      { id: 'receipt', label: 'الدفع والتأكيد' },
     ],
     months: [
       'يناير',
@@ -263,12 +284,20 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       'وصول متأخر (بعد ١٠:٠٠)',
     ],
     step1: {
-      title: 'اختر رقم الشقة المناسبة',
-      subtitle: 'اضغط على صورة أو رقم الشقة للانتقال مباشرة إلى تقويم الأيام المتاحة.',
+      title: 'اختر الشقق المطلوبة',
+      subtitle: 'حدد عدد الشقق أولاً ثم اضغط على الشقق المناسبة للانتقال إلى تقويم التوفر.',
+      countTitle: 'عدد الشقق المطلوبة',
+      countSubtitle: 'اختر شقة واحدة أو أكثر لحجزها معاً ضمن طلب واحد وبرقم حجز موحد.',
+      continueMultiCta: (count) =>
+        count === 1
+          ? 'متابعة لاختيار التواريخ'
+          : count === 2
+            ? 'متابعة لاختيار التواريخ (شقتان)'
+            : `متابعة لاختيار التواريخ (${count} شقق)`,
     },
     step2: {
       title: 'تقويم توفر الشقة',
-      subtitle: 'اختر السنة والشهر، ثم اضغط على يوم الدخول ويوم المغادرة من الأيام المتاحة باللون الأخضر.',
+      subtitle: 'اختر تاريخ الدخول، ثم حدد يوم المغادرة من التقويم أو اختر عدد الليالي مباشرة بالأسفل.',
       changeAptCta: 'تغيير الشقة',
       yearLabel: 'السنة',
       monthLabel: 'الشهر',
@@ -276,9 +305,10 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       legendBooked: 'محجوز',
       legendSelected: 'اختيارك',
       hintPickCheckIn: 'اضغط على يوم أخضر متاح لتحديد تاريخ الدخول.',
-      hintPickCheckOut: 'الآن اضغط على يوم أخضر بعده لتحديد تاريخ المغادرة.',
+      hintPickCheckOut: 'اختر تاريخ المغادرة من التقويم أو استخدم أزرار عدد الليالي بالأسفل.',
       hintRangeBlocked: 'توجد أيام محجوزة ضمن الفترة المختارة؛ يرجى اختيار فترة متصلة متاحة.',
       hintReady: 'تم تحديد الفترة بنجاح. اضغط «موافق» لإدخال بيانات المستأجر.',
+      quickNightsLabel: 'تحديد سريع لعدد الليالي',
       checkInLabel: 'تاريخ الدخول',
       checkOutLabel: 'تاريخ المغادرة',
       nightsLabel: 'عدد الليالي',
@@ -291,7 +321,7 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
     },
     step3: {
       title: 'بيانات المستأجر',
-      subtitle: 'أكمل البيانات الأساسية لإصدار طلب الحجز وإيصال المراجعة قبل إتمام الدفع.',
+      subtitle: 'أكمل البيانات الأساسية لإصدار رقم الحجز ومتابعة التحويل البنكي والتأكيد.',
       summaryTitle: 'ملخص اختيارك',
       fields: {
         fullName: 'الاسم الكامل',
@@ -312,75 +342,73 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       },
       maxGuestsHint: (max) => `السعة القصوى لهذه الشقة: ${max} ضيوف`,
       backCta: 'رجوع للتقويم',
-      submitCta: 'إتمام الدفع',
+      submitCta: 'متابعة للدفع والتأكيد',
       rateLine: 'سعر الليلة التقديري',
-      nightsCount: (n) => (n === 1 ? 'ليلة واحدة' : n === 2 ? 'ليلتان' : `${n} ليالٍ`),
+      nightsCount: (n) =>
+        n === 1 ? 'ليلة واحدة' : n === 2 ? 'ليلتان' : n <= 10 ? `${n} ليالٍ` : `${n} ليلة`,
       totalLabel: 'الإجمالي التقديري',
     },
     step4: {
       title: 'يرجى الانتظار',
-      subtitle: 'جاري تثبيت طلب الحجز وتجهيز إيصال المراجعة الخاص بك...',
+      subtitle: 'جاري تسجيل طلب الحجز وإصدار رقم المرجع الخاص بك...',
     },
     step5: {
       kicker: 'الخطوة الأخيرة',
-      title: 'تم إتمام الحجز وتبقى الدفع',
+      title: 'تم تسجيل الحجز وتبقى التحويل البنكي',
       subtitle:
-        'تم تسجيل طلبك وإصدار رقم مرجع خاص بك. اضغط «مواصلة» لعرض صورة الإيصال والتواصل عبر واتساب لإتمام الدفع وتأكيد الإقامة.',
-      refLabel: 'رقم مرجع الحجز',
-      statusLabel: 'بانتظار الدفع',
-      continueCta: 'مواصلة',
+        'تم إصدار رقم الحجز الخاص بك بنجاح. اضغط «مواصلة» لعرض رمز QR وبيانات الحساب البنكي والتواصل عبر واتساب لتأكيد الحجز.',
+      refLabel: 'رقم الحجز',
+      statusLabel: 'بانتظار التحويل والتأكيد',
+      continueCta: 'مواصلة للدفع',
     },
     step6: {
-      kicker: 'إيصال طلب الحجز',
-      title: 'أرسل الإيصال عبر واتساب لإتمام الدفع',
+      kicker: 'تأكيد الحجز والتحويل البنكي',
+      title: 'أكمل التحويل ثم أرسل صورة الإيصال عبر واتساب',
       subtitle:
-        'تم تجهيز صورة الإيصال بجميع بيانات حجزك. حمّل أو شارك صورة الإيصال ثم افتح محادثة واتساب مع الاستقبال لإتمام الدفع وتأكيد الموعد.',
-      receiptTitle: 'إيصال طلب حجز فندقي',
-      receiptStatus: 'بانتظار الدفع',
-      propertyName: 'برام للشقق الفندقية',
-      propertyAddress: 'طريق الأمير متعب بن عبدالعزيز، حي الصفا، جدة',
+        'يجب تحويل مبلغ الحجز عبر مسح رمز QR أدناه أو عبر بيانات الحساب البنكي الرسمية، ثم الضغط على زر واتساب لإلصاق صورة إيصال التحويل وتأكيد حجزك.',
+      refTitle: 'رقم الحجز المرجعي',
+      copyRefCta: 'نسخ رقم الحجز',
+      copiedShort: 'تم النسخ',
+      statusLabel: 'بانتظار التحويل البنكي',
+      qrTitle: 'رمز QR للتحويل السريع',
+      qrSubtitle: 'افتح تطبيق البنك لديك وامسح الرمز لإتمام التحويل بسهولة.',
+      bankSectionTitle: 'بيانات الحساب البنكي الرسمية',
+      accountNumberLabel: 'رقم الحساب',
+      ibanLabel: 'رقم الآيبان (IBAN)',
+      copyLabel: 'نسخ',
+      summaryTitle: 'ملخص الحجز',
       labels: {
-        reference: 'رقم المرجع',
-        apartment: 'رقم الشقة',
-        guestName: 'اسم المستأجر',
-        phone: 'رقم الجوال',
-        idNumber: 'رقم الهوية / الإقامة',
+        apartment: 'الشقة',
+        guestName: 'اسم الضيف',
         checkIn: 'تاريخ الدخول',
         checkOut: 'تاريخ المغادرة',
         nights: 'عدد الليالي',
-        guests: 'عدد الضيوف',
-        arrivalTime: 'وقت الوصول',
-        total: 'الإجمالي التقديري',
-        issuedAt: 'تاريخ الإصدار',
+        total: 'المبلغ المطلوب تحويله',
       },
-      whatsappCta: 'تواصل واتساب لإتمام الدفع',
-      downloadReceiptCta: 'تحميل صورة الإيصال',
-      shareReceiptCta: 'مشاركة الإيصال مباشرة',
-      copyDetailsCta: 'نسخ تفاصيل الحجز',
-      copiedNotice: 'تم نسخ تفاصيل الحجز بنجاح',
-      downloadedNotice: 'تم تحميل صورة الإيصال بنجاح',
+      whatsappCta: 'تواصل واتساب لتأكيد الحجز',
       attachHint:
-        'عند فتح واتساب ستظهر جميع بيانات حجزك مكتوبة جاهزة — أرفق صورة الإيصال المحمّلة لإتمام الدفع وتأكيد الحجز.',
+        'عند الضغط على زر واتساب ستفتح المحادثة برسالة جاهزة تحتوي رقم الحجز — قم بإلصاق وإرسال صورة إيصال التحويل ليتم التأكيد فوراً.',
       newBookingCta: 'حجز شقة أخرى',
-      whatsappMessage: (r) =>
-        [
-          'السلام عليكم، أود إتمام الدفع وتأكيد حجز في برام للشقق الفندقية.',
-          `رقم المرجع: ${r.reference}`,
-          `الشقة: ${r.apartmentName} (${r.categoryLabel})`,
-          `اسم المستأجر: ${r.guestName}`,
-          `رقم الجوال: ${r.guestPhone}`,
-          `رقم الهوية / الإقامة: ${r.guestIdNumber}`,
-          `الدخول: ${r.checkInIso}`,
-          `المغادرة: ${r.checkOutIso}`,
+      whatsappMessage: (r) => {
+        const aptsLine =
+          r.apartmentsList && r.apartmentsList.length > 1
+            ? `الشقق المختارة (${r.apartmentsList.length}): ${r.apartmentsList
+                .map((a) => `${a.name} (${a.categoryLabel})`)
+                .join('، ')}`
+            : `الشقة: ${r.apartmentName} (${r.categoryLabel})`;
+        return [
+          'السلام عليكم، أريد تأكيد حجزي في برام للشقق الفندقية.',
+          `رقم الحجز: ${r.reference}`,
+          aptsLine,
+          `تاريخ الدخول: ${r.checkInIso}`,
+          `تاريخ المغادرة: ${r.checkOutIso}`,
           `عدد الليالي: ${r.nights}`,
-          `عدد الضيوف: ${r.guestsCount}`,
-          `وقت الوصول المتوقع: ${r.arrivalTime}`,
-          `الإجمالي التقديري: ${r.totalPrice} ر.س`,
-          r.notes ? `ملاحظات: ${r.notes}` : '',
-          'الحالة: تم إتمام الحجز وتبقى الدفع (سأرفق صورة الإيصال الآن).',
-        ]
-          .filter(Boolean)
-          .join('\n'),
+          `المبلغ الإجمالي: ${r.totalPrice} ر.س`,
+          `اسم الضيف: ${r.guestName}`,
+          '',
+          'سأقوم الآن بإلصاق وإرسال صورة إيصال التحويل البنكي لتأكيد الحجز.',
+        ].join('\n');
+      },
     },
   },
   en: {
@@ -393,7 +421,7 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       { id: 'apartment', label: 'Select Apartment' },
       { id: 'calendar', label: 'Availability' },
       { id: 'details', label: 'Guest Details' },
-      { id: 'receipt', label: 'Receipt & Payment' },
+      { id: 'receipt', label: 'Payment & Confirm' },
     ],
     months: [
       'January',
@@ -418,12 +446,18 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       'Late arrival (after 10:00 PM)',
     ],
     step1: {
-      title: 'Choose your apartment number',
-      subtitle: 'Tap any apartment photo or number to open its live availability calendar.',
+      title: 'Choose your apartments',
+      subtitle: 'Pick how many apartments you need, then select them to continue to availability.',
+      countTitle: 'Number of Apartments',
+      countSubtitle: 'Book a single apartment or multiple units together under one booking reference.',
+      continueMultiCta: (count) =>
+        count === 1
+          ? 'Continue to Dates'
+          : `Continue to Dates (${count} Apartments)`,
     },
     step2: {
       title: 'Apartment Availability Calendar',
-      subtitle: 'Select the year and month, then tap an available green check-in and check-out date.',
+      subtitle: 'Select your check-in date, then tap a check-out date or pick the number of nights directly below.',
       changeAptCta: 'Change Apartment',
       yearLabel: 'Year',
       monthLabel: 'Month',
@@ -431,9 +465,10 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       legendBooked: 'Booked',
       legendSelected: 'Your Stay',
       hintPickCheckIn: 'Select an available green day for check-in.',
-      hintPickCheckOut: 'Now select a later green day for check-out.',
+      hintPickCheckOut: 'Pick a check-out day or use the quick nights selector below.',
       hintRangeBlocked: 'One or more days in that range are booked. Please choose a continuous open period.',
-      hintReady: 'Dates selected. Tap Continue to enter guest details.',
+      hintReady: 'Dates selected. Tap Confirm to enter guest details.',
+      quickNightsLabel: 'Quick Nights Selector',
       checkInLabel: 'Check-in',
       checkOutLabel: 'Check-out',
       nightsLabel: 'Nights',
@@ -446,7 +481,7 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
     },
     step3: {
       title: 'Guest Details',
-      subtitle: 'Provide your details to generate your booking reference and payment receipt.',
+      subtitle: 'Provide your details to generate your booking reference and proceed to bank transfer confirmation.',
       summaryTitle: 'Booking Summary',
       fields: {
         fullName: 'Full Name',
@@ -467,75 +502,72 @@ export const BOOKING_PAGE_CONTENT: Record<BookingPageLang, BookingPageDictionary
       },
       maxGuestsHint: (max) => `Maximum capacity for this apartment: ${max} guests`,
       backCta: 'Back to Calendar',
-      submitCta: 'Complete Payment',
+      submitCta: 'Continue to Payment',
       rateLine: 'Indicative nightly rate',
       nightsCount: (n) => (n === 1 ? '1 night' : `${n} nights`),
       totalLabel: 'Estimated Total',
     },
     step4: {
       title: 'Please wait',
-      subtitle: 'Registering your reservation request and preparing your receipt...',
+      subtitle: 'Registering your reservation request and generating your reference number...',
     },
     step5: {
       kicker: 'Final Step',
-      title: 'Reservation completed — payment pending',
+      title: 'Reservation registered — bank transfer pending',
       subtitle:
-        'Your booking request and reference number are ready. Tap Continue to view your receipt image and reach reception on WhatsApp to finalize payment.',
+        'Your booking reference is ready. Tap Continue to view the QR code and bank details, then confirm via WhatsApp.',
       refLabel: 'Booking Reference',
-      statusLabel: 'Payment Pending',
-      continueCta: 'Continue',
+      statusLabel: 'Awaiting Bank Transfer',
+      continueCta: 'Continue to Payment',
     },
     step6: {
-      kicker: 'Reservation Receipt',
-      title: 'Send your receipt on WhatsApp to complete payment',
+      kicker: 'Payment & Confirmation',
+      title: 'Transfer via QR or Bank Account, then confirm on WhatsApp',
       subtitle:
-        'Your receipt image is ready with every reservation detail. Download or share it and open WhatsApp to finalize payment with reception.',
-      receiptTitle: 'Hotel Reservation Receipt',
-      receiptStatus: 'Payment Pending',
-      propertyName: 'Bram Hotel & Suites',
-      propertyAddress: 'Prince Mutaib Bin Abdulaziz Rd, Al-Safa District, Jeddah',
+        'Please transfer the total amount using the QR code below or our official bank account details, then tap WhatsApp to attach your transfer receipt image.',
+      refTitle: 'Booking Reference',
+      copyRefCta: 'Copy Reference',
+      copiedShort: 'Copied',
+      statusLabel: 'Awaiting Transfer',
+      qrTitle: 'Quick Transfer QR Code',
+      qrSubtitle: 'Open your banking app and scan the code to complete the transfer.',
+      bankSectionTitle: 'Official Bank Account Details',
+      accountNumberLabel: 'Account Number',
+      ibanLabel: 'IBAN',
+      copyLabel: 'Copy',
+      summaryTitle: 'Booking Summary',
       labels: {
-        reference: 'Reference',
         apartment: 'Apartment',
         guestName: 'Guest Name',
-        phone: 'Mobile',
-        idNumber: 'ID / Iqama',
         checkIn: 'Check-in',
         checkOut: 'Check-out',
         nights: 'Nights',
-        guests: 'Guests',
-        arrivalTime: 'Arrival Time',
-        total: 'Estimated Total',
-        issuedAt: 'Issued At',
+        total: 'Total Amount Due',
       },
-      whatsappCta: 'Contact WhatsApp to Pay',
-      downloadReceiptCta: 'Download Receipt Image',
-      shareReceiptCta: 'Share Receipt Directly',
-      copyDetailsCta: 'Copy Booking Details',
-      copiedNotice: 'Booking details copied',
-      downloadedNotice: 'Receipt image downloaded',
+      whatsappCta: 'Confirm Booking on WhatsApp',
       attachHint:
-        'WhatsApp opens with your booking summary pre-filled—attach the saved receipt image to finalize payment and confirm your stay.',
+        'WhatsApp opens with a pre-filled message containing your booking reference — simply attach your bank transfer receipt image to finalize confirmation.',
       newBookingCta: 'Book Another Apartment',
-      whatsappMessage: (r) =>
-        [
-          'Hello, I would like to complete payment and confirm my stay at Bram Hotel & Suites.',
-          `Reference: ${r.reference}`,
-          `Apartment: ${r.apartmentName} (${r.categoryLabel})`,
-          `Guest: ${r.guestName}`,
-          `Phone: ${r.guestPhone}`,
-          `ID / Iqama: ${r.guestIdNumber}`,
+      whatsappMessage: (r) => {
+        const aptsLine =
+          r.apartmentsList && r.apartmentsList.length > 1
+            ? `Apartments (${r.apartmentsList.length}): ${r.apartmentsList
+                .map((a) => `${a.name} (${a.categoryLabel})`)
+                .join(', ')}`
+            : `Apartment: ${r.apartmentName} (${r.categoryLabel})`;
+        return [
+          'Hello, I would like to confirm my reservation at Bram Hotel & Suites.',
+          `Booking Reference: ${r.reference}`,
+          aptsLine,
           `Check-in: ${r.checkInIso}`,
           `Check-out: ${r.checkOutIso}`,
           `Nights: ${r.nights}`,
-          `Guests: ${r.guestsCount}`,
-          `Expected Arrival: ${r.arrivalTime}`,
-          `Estimated Total: ${r.totalPrice} SAR`,
-          r.notes ? `Notes: ${r.notes}` : '',
-          'Status: Reservation completed — payment pending (attaching receipt image now).',
-        ]
-          .filter(Boolean)
-          .join('\n'),
+          `Total Amount: ${r.totalPrice} SAR`,
+          `Guest Name: ${r.guestName}`,
+          '',
+          'I will now attach the bank transfer receipt image to confirm my booking.',
+        ].join('\n');
+      },
     },
   },
 };

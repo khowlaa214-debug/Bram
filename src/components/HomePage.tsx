@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { HOME_CONTENT, type HomeLang } from '../data/homeContent';
 import type { BookingPresetPayload } from './BookingModal';
+import { BramFooter } from './BramFooter';
 
 export interface HomePageProps {
   lang: HomeLang;
@@ -21,8 +21,6 @@ export function HomePage({
   const t = HOME_CONTENT[lang];
   const isArabic = lang === 'ar';
   const DirectionalArrow = isArabic ? ArrowLeft : ArrowRight;
-
-  const [footerLogoError, setFooterLogoError] = useState(false);
 
   const gatewayHandlers = {
     suites: onNavigateCars,
@@ -52,8 +50,8 @@ export function HomePage({
             <h1
               className="mt-4 font-bold tracking-tight text-[#232427]"
               style={{
-                fontSize: 'clamp(2.05rem, 4.2vw, 3.55rem)',
-                lineHeight: isArabic ? 1.28 : 1.14,
+                fontSize: 'clamp(1.9rem, 3.8vw, 3.15rem)',
+                lineHeight: isArabic ? 1.28 : 1.15,
                 textWrap: 'balance',
               }}
             >
@@ -65,7 +63,7 @@ export function HomePage({
               className="mt-6 h-[2px] w-20 rounded-full bg-gradient-to-r from-transparent via-[#BD7F01] to-transparent sm:w-24"
             />
 
-            <p className="mt-6 max-w-[58ch] text-[15px] leading-[1.9] text-[#4E4F54] sm:text-[16.5px] md:text-[17px]">
+            <p className="mt-6 max-w-[58ch] text-[15px] font-medium leading-[1.9] text-[#4E4F54] sm:text-[16.5px] md:text-[17px]">
               {t.hero.description}
             </p>
 
@@ -74,7 +72,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onOpenBooking()}
-                className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-7 py-2.5 text-[14.5px] font-bold text-[#1B1B1D] shadow-[0_8px_20px_-8px_rgba(166,114,10,0.44)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3A3B3F]"
+                className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-7 py-2.5 text-[14.5px] font-bold text-[#1B1B1D] shadow-[0_8px_20px_-8px_rgba(166, 114, 10,0.44)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3A3B3F]"
               >
                 <span>{t.hero.primaryCta}</span>
                 <DirectionalArrow className="h-4 w-4 shrink-0" strokeWidth={2.4} />
@@ -90,30 +88,28 @@ export function HomePage({
             </div>
           </div>
 
-          {/* 2. QUIET FACTS STRIP — Inset container, crisp thicker dividers */}
-          <div className="mt-12 grid grid-cols-2 border-y-2 border-[#C6C0B4] sm:mt-16 md:grid-cols-4 lg:mt-20">
-            {t.facts.map((fact, idx) => (
-              <div
-                key={fact.value}
-                className={`py-5 text-center sm:py-6 md:text-start ${
-                  idx % 2 === 1 ? 'border-s-2 border-[#C6C0B4] ps-4 sm:ps-6' : 'pe-4 sm:pe-6'
-                } ${idx >= 2 ? 'border-t-2 border-[#C6C0B4] md:border-t-0' : ''} ${
-                  idx > 0 ? 'md:border-s-2 md:border-[#C6C0B4] md:ps-6' : 'md:ps-0'
-                } ${idx < 3 ? 'md:pe-6' : 'md:pe-0'}`}
-              >
-                <p className="text-[18px] font-bold tracking-tight text-[#232427] tabular-nums sm:text-[21px]">
-                  {fact.value}
-                </p>
-                <p className="mt-1 text-[12.5px] leading-snug text-[#5D5E64] sm:text-[13.5px]">
-                  {fact.label}
-                </p>
-              </div>
-            ))}
+          {/* 2. QUIET FACTS BOX — Matches ContactPage Official Channels container */}
+          <div className="mt-12 rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:mt-16 sm:rounded-3xl sm:p-6 lg:mt-20 lg:p-7">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 lg:gap-5">
+              {t.facts.map((fact) => (
+                <div
+                  key={fact.value}
+                  className="flex flex-col justify-center rounded-2xl border-2 border-[#C6C0B4] bg-white p-4 text-center sm:p-5 md:text-start"
+                >
+                  <p className="text-[18px] font-bold tracking-tight text-[#232427] tabular-nums sm:text-[21px]">
+                    {fact.value}
+                  </p>
+                  <p className="mt-1 text-[12.5px] font-medium leading-snug text-[#5D5E64] sm:text-[13.5px]">
+                    {fact.label}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* 3. REAL AMENITIES — Full-width balanced 3-column layout */}
-          <div className="mt-12 pb-6 sm:mt-14 lg:mt-16 lg:pb-8">
-            <div className="max-w-2xl">
+          {/* 3. REAL AMENITIES — Refined light cards matching Official Channels box */}
+          <div className="mt-8 rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-5 sm:mt-10 sm:rounded-3xl sm:p-8 lg:mt-12 lg:p-10">
+            <div className="max-w-2xl text-center sm:text-start">
               <p className="text-[13px] font-semibold tracking-wide text-[#8F6309]">
                 {t.amenitiesSection.kicker}
               </p>
@@ -129,15 +125,11 @@ export function HomePage({
               </h2>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 border-y-2 border-[#C6C0B4] md:grid-cols-3">
-              {t.amenitiesSection.items.map((item, idx) => (
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-7 md:grid-cols-3 lg:gap-5">
+              {t.amenitiesSection.items.map((item) => (
                 <div
                   key={item.number}
-                  className={`py-6 md:py-7 ${
-                    idx > 0
-                      ? 'border-t-2 border-[#C6C0B4] md:border-t-0 md:border-s-2 md:ps-7'
-                      : 'md:ps-0'
-                  } ${idx < t.amenitiesSection.items.length - 1 ? 'md:pe-7' : 'md:pe-0'}`}
+                  className="flex flex-col rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 text-center sm:p-6 sm:text-start"
                 >
                   <span className="text-[13.5px] font-bold text-[#9E731A] tabular-nums">
                     {item.number}
@@ -145,7 +137,7 @@ export function HomePage({
                   <h3 className="mt-2 text-[17px] font-bold text-[#232427]">
                     {item.title}
                   </h3>
-                  <p className="mt-2 text-[14px] leading-[1.85] text-[#4E4F54]">
+                  <p className="mt-2 text-[14px] font-medium leading-[1.85] text-[#4E4F54]">
                     {item.description}
                   </p>
                 </div>
@@ -177,7 +169,7 @@ export function HomePage({
                     <h3 className="text-[16.5px] font-bold text-[#232427] transition-colors group-hover:text-[#8F6309] sm:text-[18px]">
                       {item.title}
                     </h3>
-                    <p className="mt-0.5 text-[13.5px] leading-relaxed text-[#5A5B61] sm:text-[14px]">
+                    <p className="mt-0.5 text-[13.5px] font-medium leading-relaxed text-[#5A5B61] sm:text-[14px]">
                       {item.subtitle}
                     </p>
                   </div>
@@ -192,32 +184,8 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 5. FOOTER — Inset thicker top divider, enlarged official Bram logo, exact 2027 copyright */}
-      <footer className="bg-white px-4 pt-6 pb-28 sm:px-6 sm:pt-8 sm:pb-32 lg:px-8">
-        <div className="mx-auto flex max-w-[1140px] flex-col items-center border-t-2 border-[#C6C0B4] pt-10 text-center sm:pt-12">
-          {!footerLogoError ? (
-            <img
-              src="/assets/aistudio/image_21a0227c.png"
-              alt="Bram Hotel & Suites"
-              referrerPolicy="no-referrer"
-              onError={() => setFooterLogoError(true)}
-              className="h-auto w-[184px] object-contain select-none sm:w-[220px] md:w-[248px]"
-            />
-          ) : (
-            <span className="text-xl font-bold text-[#232427]">
-              برام للشقق الفندقية
-            </span>
-          )}
-
-          <p className="mt-3.5 max-w-md text-[13.5px] leading-[1.85] text-[#55565C]">
-            {t.footer.about}
-          </p>
-
-          <div className="mt-6 w-full max-w-md border-t-2 border-[#C6C0B4] pt-4 text-[12.5px] font-semibold text-[#535459] tabular-nums">
-            {t.footer.copyright}
-          </div>
-        </div>
-      </footer>
+      {/* 5. SHARED FOOTER — Identical across all pages with Snapchat & TikTok links */}
+      <BramFooter lang={lang} />
     </div>
   );
 }

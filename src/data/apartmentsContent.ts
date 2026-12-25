@@ -1,7 +1,7 @@
 import bramHeroSuiteImg from '../assets/images/bram_hero_suite_1798149774443.jpg';
 import bramSuiteBedroomImg from '../assets/images/bram_suite_bedroom_1798149774382.jpg';
 import bramLoungeCafeImg from '../assets/images/bram_lounge_cafe_1798149774922.jpg';
-import bramRooftopPoolImg from '../assets/images/bram_rooftop_pool_1798149776099.jpg';
+import bramRooftopPoolImg from '../assets/images/bram_indoor_pool_1798218723797.jpg';
 import bramAptStudioImg from '../assets/images/bram_apt_studio_1798152742090.jpg';
 import bramAptLivingCornerImg from '../assets/images/bram_apt_living_corner_1798152742017.jpg';
 import bramAptKitchenImg from '../assets/images/bram_apt_kitchen_1798152742354.jpg';
@@ -100,7 +100,7 @@ function buildArItems(): ApartmentItem[] {
   };
   const sharedPool: ApartmentPhoto = {
     src: bramRooftopPoolImg,
-    alt: 'المسبح العلوي المتاح لضيوف برام',
+    alt: 'المسبح الداخلي المتاح لضيوف برام',
   };
   const sharedLounge: ApartmentPhoto = {
     src: bramLoungeCafeImg,
@@ -139,7 +139,7 @@ function buildArItems(): ApartmentItem[] {
         'مطبخ صغير (ثلاجة، غلاية، أدوات أساسية)',
         'واي فاي مجاني وتلفاز ذكي',
         'تكييف مركزي وستائر حاجبة للضوء',
-        'دخول للمسبح العلوي والنادي الرياضي',
+        'دخول للمسبح الداخلي والنادي الرياضي',
         'مواقف مجانية وخدمة صف السيارات',
       ],
     },
@@ -244,7 +244,7 @@ function buildArItems(): ApartmentItem[] {
         'غرفة نوم هادئة مع عزل صوتي ممتاز',
         'مطبخ كامل وغسالة ملابس خاصة',
         'تلفاز ذكي وواي فاي مجاني',
-        'دخول المسبح العلوي واللاونج',
+        'دخول المسبح الداخلي واللاونج',
         'مواقف مجانية وخدمة صف سيارات',
       ],
     },
@@ -351,7 +351,7 @@ function buildArItems(): ApartmentItem[] {
         'صالة معيشة وركن طعام عائلي',
         'غسالة ملابس ومستلزمات تنظيف أساسية',
         'واي فاي مجاني وتكييف متوازن',
-        'دخول المسبح العلوي والنادي الرياضي',
+        'دخول المسبح الداخلي والنادي الرياضي',
       ],
     },
     {
@@ -422,7 +422,7 @@ function buildArItems(): ApartmentItem[] {
         'صالة عائلية رحبة بأريكة ركنية مريحة',
         'مطبخ عائلي متكامل وغسالة ملابس',
         'دورتا مياه حديثتان مع مستلزمات كاملة',
-        'قرب سريع من المسبح العلوي وصالة الألعاب',
+        'قرب سريع من المسبح الداخلي وصالة الألعاب',
         'واي فاي مجاني ومواقف مجانية وصف سيارات',
       ],
     },
@@ -466,6 +466,97 @@ function buildArItems(): ApartmentItem[] {
   ];
 }
 
+function expandApartmentsTo77(
+  baseItems: ApartmentItem[],
+  lang: ApartmentLang
+): ApartmentItem[] {
+  const isAr = lang === 'ar';
+  const result: ApartmentItem[] = [...baseItems];
+
+  const coverPool: { src: string; altAr: string; altEn: string }[] = [
+    {
+      src: bramAptStudioImg,
+      altAr: 'استوديو مشرق بألوان عاجية هادئة',
+      altEn: 'Sunlit studio interior in warm ivory tones',
+    },
+    {
+      src: bramAptLivingCornerImg,
+      altAr: 'صالة معيشة مريحة مع إضاءة طبيعية',
+      altEn: 'Cozy daylight living corner',
+    },
+    {
+      src: bramSuiteBedroomImg,
+      altAr: 'غرفة نوم رئيسية أنيقة بتجهيزات فندقية',
+      altEn: 'Refined master bedroom suite',
+    },
+    {
+      src: bramAptTwinBedroomImg,
+      altAr: 'غرفة نوم مزدوجة بسريرين مفردين',
+      altEn: 'Twin bedroom with two crisp single beds',
+    },
+    {
+      src: bramAptFamilySalonImg,
+      altAr: 'صالة عائلية رحبة بأريكة ركنية',
+      altEn: 'Spacious family salon with sectional sofa',
+    },
+    {
+      src: bramHeroSuiteImg,
+      altAr: 'صالة رئيسية واسعة بتصميم فندقي راقٍ',
+      altEn: 'Expansive luxury hotel living room',
+    },
+  ];
+
+  // Deterministic mix so adjacent apartments feel distinct in type, image, floor, and rate
+  const templateOrder = [0, 3, 6, 1, 8, 4, 2, 9, 5, 7];
+
+  for (let num = 11; num <= 77; num += 1) {
+    const templateIdx = templateOrder[(num * 3 + Math.floor(num / 4)) % templateOrder.length];
+    const tpl = baseItems[templateIdx];
+    const cover = coverPool[(num * 5 + templateIdx) % coverPool.length];
+    const floor = ((num - 1) % 7) + 1;
+
+    const areaDelta = ((num * 7) % 9) - 3; // -3 to +5 m²
+    const areaSqm = Math.max(32, tpl.areaSqm + areaDelta);
+
+    const priceStep = (((num * 11) % 7) - 2) * 15; // -30 to +60 SAR
+    const nightlyPrice = Math.max(290, Math.round((tpl.nightlyPrice + priceStep) / 5) * 5);
+
+    const name = isAr ? `الشقة ${num}` : `Apartment ${num}`;
+    const shortSpec = isAr
+      ? `${tpl.guests} ضيوف · ${areaSqm} م²`
+      : `${tpl.guests} guests · ${areaSqm} m²`;
+
+    // Rotate gallery with the chosen cover first, keeping unique photos
+    const otherPhotos = tpl.gallery.filter((p) => p.src !== cover.src);
+    const gallery: ApartmentPhoto[] = [
+      {
+        src: cover.src,
+        alt: isAr ? `${name} — ${cover.altAr}` : `${name} — ${cover.altEn}`,
+      },
+      ...otherPhotos.map((p, idx) => ({
+        src: p.src,
+        alt: idx < 2 ? `${name} — ${p.alt.replace(/^.+?—\s*/, '')}` : p.alt,
+      })),
+    ];
+
+    result.push({
+      ...tpl,
+      id: `apt-${num}`,
+      number: num,
+      name,
+      areaSqm,
+      floor,
+      nightlyPrice,
+      shortSpec,
+      image: cover.src,
+      imageAlt: isAr ? `${name} — ${cover.altAr}` : `${name} — ${cover.altEn}`,
+      gallery,
+    });
+  }
+
+  return result;
+}
+
 function buildEnItems(): ApartmentItem[] {
   const sharedKitchen: ApartmentPhoto = {
     src: bramAptKitchenImg,
@@ -477,7 +568,7 @@ function buildEnItems(): ApartmentItem[] {
   };
   const sharedPool: ApartmentPhoto = {
     src: bramRooftopPoolImg,
-    alt: 'Bram rooftop swimming pool available to guests',
+    alt: 'Bram indoor swimming pool available to guests',
   };
   const sharedLounge: ApartmentPhoto = {
     src: bramLoungeCafeImg,
@@ -516,7 +607,7 @@ function buildEnItems(): ApartmentItem[] {
         'Kitchenette (fridge, kettle, basic ware)',
         'Complimentary Wi-Fi and smart TV',
         'Climate control and blackout drapes',
-        'Rooftop pool and fitness room access',
+        'Indoor pool and fitness room access',
         'Free on-site and valet parking',
       ],
     },
@@ -621,7 +712,7 @@ function buildEnItems(): ApartmentItem[] {
         'Quiet bedroom with acoustic balance',
         'Full kitchen and in-unit laundry',
         'Smart TV and complimentary Wi-Fi',
-        'Access to rooftop pool and lounge',
+        'Access to indoor pool and lounge',
         'Free on-site and valet parking',
       ],
     },
@@ -728,7 +819,7 @@ function buildEnItems(): ApartmentItem[] {
         'Family lounge and dining table',
         'In-unit washer and cleaning essentials',
         'Complimentary Wi-Fi and climate control',
-        'Rooftop pool and gym access',
+        'Indoor pool and gym access',
       ],
     },
     {
@@ -799,7 +890,7 @@ function buildEnItems(): ApartmentItem[] {
         'Expansive sectional family salon',
         'Full family kitchen and washer',
         'Two contemporary bathrooms',
-        'Quick lift access to rooftop pool and games',
+        'Quick lift access to indoor pool and games',
         'Complimentary Wi-Fi and valet parking',
       ],
     },
@@ -836,7 +927,7 @@ function buildEnItems(): ApartmentItem[] {
         'Three bedrooms and three full bathrooms',
         'Bright daylight living room',
         'Fully equipped kitchen and washer',
-        'Full access to rooftop pool, gym, and lounge',
+        'Full access to indoor pool, gym, and lounge',
         '24-hour reception and complimentary valet',
       ],
     },
@@ -850,12 +941,12 @@ export const APARTMENTS_CONTENT: Record<ApartmentLang, ApartmentsDictionary> = {
     perNight: 'ليلة',
     header: {
       kicker: 'برام للشقق الفندقية · جدة',
-      title: 'الشقق والأجنحة',
+      title: 'شقق برام الفندقية',
       subtitle:
-        'عشر شقق مرقّمة بعناية في مقر واحد بحي الصفا؛ اضغط على أي شقة لاستعراض الصور الكاملة والتفاصيل الدقيقة والحجز المباشر.',
+        'اكتشف شقق برام الفندقية وتعرّف على تفاصيل كل وحدة؛ اضغط على أي شقة لاستعراض الصور الكاملة والتفاصيل الدقيقة والحجز المباشر',
       note: 'المواصفات المختصرة خارج كل شقة، وكافة التفاصيل بالداخل.',
     },
-    searchPlaceholder: 'ابحث برقم الشقة (مثلاً: 6) أو نوعها...',
+    searchPlaceholder: 'ابحث برقم الشقة (مثلاً: 42) أو نوعها...',
     searchClearLabel: 'مسح البحث',
     resultsLabel: (count) => `عدد الشقق: ${count}`,
     categories: [
@@ -872,7 +963,7 @@ export const APARTMENTS_CONTENT: Record<ApartmentLang, ApartmentsDictionary> = {
     },
     empty: {
       title: 'لا توجد شقة مطابقة للبحث',
-      subtitle: 'جرّب مسح البحث أو اختيار فئة أخرى لعرض جميع الشقق العشر.',
+      subtitle: 'جرّب مسح البحث أو اختيار فئة أخرى لعرض جميع الشقق الـ 77.',
       resetCta: 'عرض جميع الشقق',
     },
     modal: {
@@ -897,7 +988,7 @@ export const APARTMENTS_CONTENT: Record<ApartmentLang, ApartmentsDictionary> = {
       },
       floorLabel: (n) => `الدور ${n}`,
     },
-    items: buildArItems(),
+    items: expandApartmentsTo77(buildArItems(), 'ar'),
   },
   en: {
     dir: 'ltr',
@@ -905,12 +996,12 @@ export const APARTMENTS_CONTENT: Record<ApartmentLang, ApartmentsDictionary> = {
     perNight: 'night',
     header: {
       kicker: 'Bram Hotel & Suites · Jeddah',
-      title: 'Apartments & Suites',
+      title: 'Bram Hotel Apartments',
       subtitle:
-        'Ten numbered residences in one Al-Safa location—select any apartment to explore full galleries, complete specifications, and direct booking.',
+        'Explore Bram Hotel Apartments and discover each unit’s details; select any apartment to view full galleries, complete specifications, and direct booking.',
       note: 'Brief specs outside; complete details and booking inside each apartment.',
     },
-    searchPlaceholder: 'Search by number (e.g. 6) or type...',
+    searchPlaceholder: 'Search by number (e.g. 42) or type...',
     searchClearLabel: 'Clear search',
     resultsLabel: (count) => `${count} apartments`,
     categories: [
@@ -927,7 +1018,7 @@ export const APARTMENTS_CONTENT: Record<ApartmentLang, ApartmentsDictionary> = {
     },
     empty: {
       title: 'No matching apartment found',
-      subtitle: 'Clear your search or choose another category to view all ten apartments.',
+      subtitle: 'Clear your search or choose another category to view all 77 apartments.',
       resetCta: 'Show All Apartments',
     },
     modal: {
@@ -952,6 +1043,6 @@ export const APARTMENTS_CONTENT: Record<ApartmentLang, ApartmentsDictionary> = {
       },
       floorLabel: (n) => `Floor ${n}`,
     },
-    items: buildEnItems(),
+    items: expandApartmentsTo77(buildEnItems(), 'en'),
   },
 };

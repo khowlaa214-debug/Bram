@@ -74,11 +74,11 @@ export const LOCATION_CONTENT: Record<LocationLang, LocationDictionary> = {
         'يقع برام في قلب حي الصفا على طريق الأمير متعب بن عبدالعزيز؛ موقع يختصر المسافات اليومية بين المطار، المجمعات التجارية، والمعالم البحرية والثقافية في جدة.',
       openMapsCta: 'افتح الموقع في خرائط قوقل',
       copyAddressCta: 'نسخ العنوان',
-      copiedNotice: 'تم نسخ عنوان برام للشقق الفندقية',
+      copiedNotice: 'تم نسخ رابط الموقع على خرائط قوقل',
     },
     addressCard: {
       kicker: 'بيانات الوصول',
-      title: 'العنوان الوحيد ومواعيد الإقامة',
+      title: 'العنوان ومواعيد الإقامة',
       singlePropertyNote: 'مقرّ واحد فقط في حي الصفا · بدون أي فروع أخرى',
       rows: [
         { label: 'العنوان', value: BRAM_ADDRESS_AR },
@@ -92,7 +92,7 @@ export const LOCATION_CONTENT: Record<LocationLang, LocationDictionary> = {
     quickDistances: [
       { value: '٣–٥ د', label: 'عزيز مول', detail: 'نحو ١.٥ كم بالسيارة' },
       { value: '٥–٧ د', label: 'حديقة الأمير ماجد', detail: 'نحو ٢.٥–٤ كم' },
-      { value: '١٢–١٨ د', label: 'مطار الملك عبدالعزيز', detail: 'نحو ١٠ كم عبر الطرق السريعة' },
+      { value: '١٠ دقائق', label: 'مطار الملك عبدالعزيز', detail: 'نحو ١٠ كم عبر الطرق السريعة' },
       { value: '١٢–٢٠ د', label: 'كورنيش جدة', detail: 'الواجهة البحرية والبحر الأحمر' },
     ],
     places: {
@@ -172,7 +172,7 @@ export const LOCATION_CONTENT: Record<LocationLang, LocationDictionary> = {
           categoryLabel: 'سفر ووصول',
           name: 'مطار الملك عبدالعزيز الدولي',
           distance: 'نحو ١٠ كم',
-          duration: '١٢–١٨ دقيقة',
+          duration: '١٠ دقائق',
           description:
             'وصول سريع ومباشر من وإلى المطار يجعل الإقامة مريحة للمسافرين ورحلات العمل والعائلة.',
           mapsQuery: 'King Abdulaziz International Airport Jeddah',
@@ -280,11 +280,11 @@ export const LOCATION_CONTENT: Record<LocationLang, LocationDictionary> = {
         'Set on Prince Mutaib Bin Abdulaziz Road in Al-Safa, Bram keeps daily commutes short between King Abdulaziz Airport, leading malls, and the Red Sea waterfront.',
       openMapsCta: 'Open in Google Maps',
       copyAddressCta: 'Copy Address',
-      copiedNotice: 'Bram Hotel & Suites address copied',
+      copiedNotice: 'Google Maps link copied',
     },
     addressCard: {
       kicker: 'Arrival Details',
-      title: 'Our Single Address & Stay Hours',
+      title: 'Address & Stay Hours',
       singlePropertyNote: 'One dedicated location in Al-Safa · No other branches',
       rows: [
         { label: 'Address', value: BRAM_ADDRESS_EN },
@@ -298,7 +298,7 @@ export const LOCATION_CONTENT: Record<LocationLang, LocationDictionary> = {
     quickDistances: [
       { value: '3–5 min', label: 'Aziz Mall', detail: 'Approx. 1.5 km drive' },
       { value: '5–7 min', label: 'Prince Majid Park', detail: 'Approx. 2.5–4 km' },
-      { value: '12–18 min', label: 'Jeddah Airport (JED)', detail: 'Approx. 10 km via main roads' },
+      { value: '10 min', label: 'Jeddah Airport (JED)', detail: 'Approx. 10 km via main roads' },
       { value: '12–20 min', label: 'Jeddah Corniche', detail: 'Red Sea waterfront access' },
     ],
     places: {
@@ -378,7 +378,7 @@ export const LOCATION_CONTENT: Record<LocationLang, LocationDictionary> = {
           categoryLabel: 'Airport',
           name: 'King Abdulaziz Airport',
           distance: '~10 km',
-          duration: '12–18 min',
+          duration: '10 min',
           description:
             'Direct highway access to and from the airport keeps arrivals calm for business and family stays.',
           mapsQuery: 'King Abdulaziz International Airport Jeddah',

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ContactLang } from '../data/contactContent';
+import { SocialLinks } from './SocialLinks';
 
 export interface BramFooterProps {
   lang: ContactLang;
@@ -8,12 +9,12 @@ export interface BramFooterProps {
 const FOOTER_COPY: Record<ContactLang, { about: string; copyright: string }> = {
   ar: {
     about:
-      'إقامة هادئة بتصنيف أربع نجوم في حي الصفا بجدة، تجمع بين رحابة البيت وانتظام الخدمة الفندقية.',
+      'إقامة هادئة بخدمات أربع نجوم في حي الصفا بجدة، تجمع بين رحابة البيت وانتظام الخدمة الفندقية.',
     copyright: 'جميع الحقوق محفوظة لبرام للشقق الفندقية 2027',
   },
   en: {
     about:
-      'A four-star serviced apartment residence in Al-Safa, Jeddah, pairing residential warmth with attentive hospitality.',
+      'A serviced apartment residence with four-star services in Al-Safa, Jeddah, pairing residential warmth with attentive hospitality.',
     copyright: 'All rights reserved to Bram Hotel & Suites 2027',
   },
 };
@@ -39,9 +40,13 @@ export function BramFooter({ lang }: BramFooterProps) {
           </span>
         )}
 
-        <p className="mt-3.5 max-w-md text-[13.5px] leading-[1.85] text-[#55565C]">
+        <p className="mt-3.5 max-w-md text-[13.5px] font-medium leading-[1.85] text-[#55565C]">
           {copy.about}
         </p>
+
+        <div className="mt-5">
+          <SocialLinks lang={lang} variant="footer" />
+        </div>
 
         <div className="mt-6 w-full max-w-md border-t-2 border-[#C6C0B4] pt-4 text-[12.5px] font-semibold text-[#535459] tabular-nums">
           {copy.copyright}

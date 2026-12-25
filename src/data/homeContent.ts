@@ -48,17 +48,17 @@ export const HOME_CONTENT: Record<HomeLang, HomeDictionary> = {
     dir: 'rtl',
     hero: {
       locationLine: 'حي الصفا · طريق الأمير متعب · جدة',
-      title: 'سَكينةٌ تشبه البيت، بترتيبٍ يليق بضيافتك',
+      title: 'شقق برام الفندقية لاقامتك معنى مختلف',
       description:
-        'شقق فندقية مخدومة بتصنيف ٤ نجوم في قلب جدة؛ صالة معيشة مستقلة، مطبخ جاهز للتفاصيل اليومية، ومسبح علوي يطلّ على أفق المدينة على بُعد دقائق من مطار الملك عبدالعزيز.',
+        'شقق فندقية فاخرة تجمع بين أناقة الأثاث وراحة الإقامة، مع خصوصية متكاملة وخدمات متنوعة تشمل المسبح الداخلي والمطعم والمساج والحلاقة الرجالية والنسائية، واستقبال على مدار الساعة.',
       primaryCta: 'احجز إقامتك',
       secondaryCta: 'تصفح الشقق',
     },
     facts: [
-      { value: '٤ نجوم', label: 'شقق فندقية مخدومة بالكامل' },
-      { value: '١٢–١٨ د', label: 'بالسيارة إلى مطار الملك عبدالعزيز' },
+      { value: 'خدمات ٤ نجوم', label: 'شقق فندقية مخدومة بالكامل' },
+      { value: '١٠ دقائق', label: 'بالسيارة إلى مطار الملك عبدالعزيز' },
       { value: '٢٤ ساعة', label: 'استقبال وخدمة صف السيارات' },
-      { value: 'مسبح علوي', label: 'إطلالة مفتوحة على سماء جدة' },
+      { value: 'مسبح داخلي', label: 'خصوصية وراحة متكاملة للضيوف' },
     ],
     amenitiesSection: {
       kicker: 'تفاصيل حقيقية من الفندق',
@@ -74,7 +74,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeDictionary> = {
           number: '02',
           title: 'المطعم واللاونج والمرافق الصحية',
           description:
-            'مطعم برام وبوفيه فطور متنوع، لاونج ومقهى للجلسات الهادئة، مسبح خارجي على التراس العلوي مع كراسي استرخاء، ونادٍ رياضي داخلي مجهز.',
+            'مطعم برام وبوفيه فطور متنوع، لاونج ومقهى للجلسات الهادئة، مسبح داخلي هادئ للضيوف، ونادٍ رياضي داخلي مجهز.',
         },
         {
           number: '03',
@@ -109,7 +109,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeDictionary> = {
     },
     footer: {
       about:
-        'إقامة هادئة بتصنيف أربع نجوم في حي الصفا بجدة، تجمع بين رحابة البيت وانتظام الخدمة الفندقية.',
+        'إقامة هادئة بخدمات أربع نجوم في حي الصفا بجدة، تجمع بين رحابة البيت وانتظام الخدمة الفندقية.',
       copyright: 'جميع الحقوق محفوظة لبرام للشقق الفندقية 2027',
     },
   },
@@ -119,15 +119,15 @@ export const HOME_CONTENT: Record<HomeLang, HomeDictionary> = {
       locationLine: 'Al-Safa · Prince Mutaib Rd · Jeddah',
       title: 'The quiet ease of home, tuned to hotel rhythm',
       description:
-        'Four-star serviced apartments in the heart of Jeddah—separate living quarters, ready-to-use kitchens, and a rooftop pool overlooking the skyline, minutes from King Abdulaziz International Airport.',
+        'Luxury serviced apartments blending refined furnishings with restful comfort, offering complete privacy, an indoor pool, restaurant, massage, men’s and women’s grooming salons, and 24-hour reception.',
       primaryCta: 'Reserve Your Stay',
       secondaryCta: 'Browse Suites',
     },
     facts: [
-      { value: '4 Stars', label: 'Fully serviced hotel apartments' },
-      { value: '12–18 min', label: 'Drive to King Abdulaziz Airport' },
+      { value: '4-Star Service', label: 'Fully serviced hotel apartments' },
+      { value: '10 min', label: 'Drive to King Abdulaziz Airport' },
       { value: '24 Hours', label: 'Front desk & valet parking' },
-      { value: 'Rooftop Pool', label: 'Open-sky terrace over Jeddah' },
+      { value: 'Indoor Pool', label: 'Private & restful guest swimming' },
     ],
     amenitiesSection: {
       kicker: 'Verified Property Details',
@@ -143,7 +143,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeDictionary> = {
           number: '02',
           title: 'Dining, Lounge & Wellness',
           description:
-            'Bram Restaurant with daily breakfast buffet, a calm lobby lounge and café, an outdoor rooftop pool with sun loungers, and an indoor fitness center.',
+            'Bram Restaurant with daily breakfast buffet, a calm lobby lounge and café, a calm indoor swimming pool, and an indoor fitness center.',
         },
         {
           number: '03',
@@ -178,7 +178,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeDictionary> = {
     },
     footer: {
       about:
-        'A four-star serviced apartment residence in Al-Safa, Jeddah, pairing residential warmth with attentive hospitality.',
+        'A serviced apartment residence with four-star services in Al-Safa, Jeddah, pairing residential warmth with attentive hospitality.',
       copyright: 'All rights reserved to Bram Hotel & Suites 2027',
     },
   },

@@ -93,19 +93,19 @@ function BottomRimAccents() {
         <linearGradient id="btmGoldTopHairline" x1="60" y1="0" x2="1140" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#A67410" stopOpacity="0" />
           <stop offset="25%" stopColor="#C89119" stopOpacity="0.48" />
-          <stop offset="50%" stopColor="#E6BE5A" stopOpacity="0.88" />
+          <stop offset="50%" stopColor="#E4BD5A" stopOpacity="0.88" />
           <stop offset="75%" stopColor="#C89119" stopOpacity="0.48" />
           <stop offset="100%" stopColor="#A67410" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="btmGoldCornerLeft" x1="0" y1="36" x2="170" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#E2B64A" stopOpacity="0.58" />
-          <stop offset="55%" stopColor="#A9740D" stopOpacity="0.32" />
-          <stop offset="100%" stopColor="#A9740D" stopOpacity="0" />
+          <stop offset="55%" stopColor="#A87B1F" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#A87B1F" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="btmGoldCornerRight" x1="1200" y1="36" x2="1030" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#E2B64A" stopOpacity="0.58" />
-          <stop offset="55%" stopColor="#A9740D" stopOpacity="0.32" />
-          <stop offset="100%" stopColor="#A9740D" stopOpacity="0" />
+          <stop offset="55%" stopColor="#A87B1F" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#A87B1F" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="btmSatinTop" x1="0" y1="0" x2="0" y2="34" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F4EFE6" stopOpacity="0.09" />
@@ -113,9 +113,9 @@ function BottomRimAccents() {
         </linearGradient>
         <linearGradient id="btmGoldFloorBar" x1="390" y1="72" x2="810" y2="72" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#9E6D08" stopOpacity="0" />
-          <stop offset="32%" stopColor="#C9921A" stopOpacity="0.72" />
+          <stop offset="32%" stopColor="#C28C1A" stopOpacity="0.72" />
           <stop offset="50%" stopColor="#EBC35F" stopOpacity="0.95" />
-          <stop offset="68%" stopColor="#C9921A" stopOpacity="0.72" />
+          <stop offset="68%" stopColor="#C28C1A" stopOpacity="0.72" />
           <stop offset="100%" stopColor="#9E6D08" stopOpacity="0" />
         </linearGradient>
       </defs>
@@ -123,8 +123,8 @@ function BottomRimAccents() {
       {/* Soft satin brushed-metal sheen across upper half */}
       <rect x="0" y="0" width="1200" height="34" fill="url(#btmSatinTop)" />
       {/* Subtle architectural diagonal light edge */}
-      <line x1="150" y1="0" x2="112" y2="72" stroke="#E6BE5A" strokeOpacity="0.07" strokeWidth="2" />
-      <line x1="1050" y1="0" x2="1088" y2="72" stroke="#E6BE5A" strokeOpacity="0.07" strokeWidth="2" />
+      <line x1="150" y1="0" x2="112" y2="72" stroke="#E4BD5A" strokeOpacity="0.07" strokeWidth="2" />
+      <line x1="1050" y1="0" x2="1088" y2="72" stroke="#E4BD5A" strokeOpacity="0.07" strokeWidth="2" />
       {/* Symmetrical burnished-gold shoulder rims */}
       <path
         d="M4 40 C4 14, 24 2, 56 2 L170 2 C122 3.5, 74 4, 56 4.8 C27 5.5, 7 18, 6 40 Z"

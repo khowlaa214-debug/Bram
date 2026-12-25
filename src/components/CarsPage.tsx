@@ -6,8 +6,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Info,
   Maximize2,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -16,6 +18,10 @@ import {
   type ApartmentItem,
   type ApartmentLang,
 } from '../data/apartmentsContent';
+import {
+  FACILITIES_CONTENT,
+  type FacilityItem,
+} from '../data/facilitiesContent';
 import { BramFooter } from './BramFooter';
 
 export interface CarsPageProps {
@@ -27,17 +33,21 @@ export interface CarsPageProps {
 
 export function CarsPage({ lang, onBookNow }: CarsPageProps) {
   const t = APARTMENTS_CONTENT[lang];
+  const f = FACILITIES_CONTENT[lang];
   const isArabic = lang === 'ar';
   const BackArrow = isArabic ? ArrowRight : ArrowLeft;
   const PrevIcon = isArabic ? ChevronRight : ChevronLeft;
   const NextIcon = isArabic ? ChevronLeft : ChevronRight;
 
+  const [activeSection, setActiveSection] = useState<'apartments' | 'facilities'>('apartments');
   const [category, setCategory] = useState<ApartmentCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(12);
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomedFacility, setZoomedFacility] = useState<FacilityItem | null>(null);
 
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const filterTrackRef = useRef<HTMLDivElement | null>(null);
@@ -62,6 +72,7 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
   }, []);
 
   useEffect(() => {
+    if (activeSection !== 'apartments') return;
     syncFilterScroll();
     const el = filterScrollRef.current;
     if (!el) return;
@@ -73,7 +84,7 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
       observer?.disconnect();
       window.removeEventListener('resize', syncFilterScroll);
     };
-  }, [syncFilterScroll, lang]);
+  }, [syncFilterScroll, lang, activeSection]);
 
   function scrollFilterToRatio(clientX: number) {
     const el = filterScrollRef.current;
@@ -112,6 +123,16 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
       );
     });
   }, [t.items, category, searchQuery]);
+
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [category, searchQuery, lang]);
+
+  const visibleItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount]
+  );
+  const remainingCount = Math.max(0, filteredItems.length - visibleItems.length);
 
   const selectedApt = useMemo(
     () => (selectedId ? t.items.find((a) => a.id === selectedId) ?? null : null),
@@ -156,6 +177,20 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [selectedApt, isZoomOpen, gallery.length, isArabic]);
+
+  useEffect(() => {
+    if (!zoomedFacility) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomedFacility(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [zoomedFacility]);
 
   function openApartment(apt: ApartmentItem) {
     setSelectedId(apt.id);
@@ -215,13 +250,50 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
               aria-hidden="true"
               className="mt-5 h-[2px] w-20 rounded-full bg-gradient-to-r from-transparent via-[#BD7F01] to-transparent sm:w-24"
             />
-            <p className="mt-5 max-w-[56ch] text-[14.5px] leading-[1.85] text-[#4E4F54] sm:text-[16px]">
+            <p className="mt-5 max-w-[56ch] text-[14.5px] font-medium leading-[1.85] text-[#4E4F54] sm:text-[16px]">
               {t.header.subtitle}
             </p>
+
+            {/* Primary Switcher: الشقق | المرافق والخدمات */}
+            <div
+              role="tablist"
+              aria-label={isArabic ? 'أقسام شقق برام الفندقية' : 'Bram Hotel Apartments sections'}
+              className="mt-7 flex w-full max-w-[460px] items-stretch gap-1.5 rounded-full border-2 border-[#C6C0B4] bg-[#FAF9F6] p-1.5 sm:mt-8 sm:gap-2.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'apartments'}
+                onClick={() => setActiveSection('apartments')}
+                className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 px-3 py-2 text-[12.5px] font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BD7F01] min-[390px]:text-[13.5px] sm:min-h-[46px] sm:px-5 sm:text-[14.5px] ${
+                  activeSection === 'apartments'
+                    ? 'border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] text-[#1B1B1D] shadow-[0_6px_16px_-8px_rgba(166,114,10,0.45)]'
+                    : 'border-transparent bg-white text-[#2B2C30] hover:border-[#3A3B3F]/40'
+                }`}
+              >
+                {f.tabs.apartments}
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'facilities'}
+                onClick={() => setActiveSection('facilities')}
+                className={`inline-flex min-h-[44px] flex-[1.35] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 px-3 py-2 text-[12.5px] font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BD7F01] min-[390px]:text-[13.5px] sm:min-h-[46px] sm:flex-1 sm:px-5 sm:text-[14.5px] ${
+                  activeSection === 'facilities'
+                    ? 'border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] text-[#1B1B1D] shadow-[0_6px_16px_-8px_rgba(166,114,10,0.45)]'
+                    : 'border-transparent bg-white text-[#2B2C30] hover:border-[#3A3B3F]/40'
+                }`}
+              >
+                {f.tabs.facilities}
+              </button>
+            </div>
           </div>
 
-          {/* Search & Interactive Category Filters — Crisp white/alabaster, zero black cards */}
-          <div className="mt-8 rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:mt-10 sm:rounded-3xl sm:p-5">
+          {activeSection === 'apartments' ? (
+            <>
+              {/* Search & Interactive Category Filters — Crisp white/alabaster, zero black cards */}
+              <div className="mt-8 rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:mt-10 sm:rounded-3xl sm:p-5">
             <div className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between">
               {/* Search Box */}
               <div className="relative flex-1 md:max-w-[340px]">
@@ -315,7 +387,7 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
                   }`}
                 >
                   <div
-                    className="h-full rounded-full bg-[linear-gradient(90deg,#A27008_0%,#C89119_45%,#E6BF5A_100%)] shadow-[0_0_8px_rgba(200,145,25,0.38)] transition-[inset-inline-start,width] duration-150 ease-out"
+                    className="h-full rounded-full bg-[linear-gradient(90deg,#A27008_0%,#C89119_45%,#E6BF5A_100%)] shadow-[0_0_8px_rgba(200, 145, 25,0.38)] transition-[inset-inline-start,width] duration-150 ease-out"
                     style={{
                       width: `${filterScrollState.thumbPct}%`,
                       position: 'absolute',
@@ -349,8 +421,9 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
 
           {/* 2. APARTMENTS GRID — Strictly 2 side-by-side on mobile, larger crisp photos across all screens */}
           {filteredItems.length > 0 ? (
+            <>
             <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {filteredItems.map((apt) => {
+              {visibleItems.map((apt) => {
                 const hasImgError = imgErrors[apt.id];
                 return (
                   <article
@@ -402,7 +475,7 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
                           <p className="font-semibold text-[#3A3B3F] tabular-nums">
                             {apt.shortSpec}
                           </p>
-                          <p className="truncate text-[#64656B]">{apt.secondarySpec}</p>
+                          <p className="truncate font-medium text-[#64656B]">{apt.secondarySpec}</p>
                         </div>
                       </div>
 
@@ -429,11 +502,76 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
                 );
               })}
             </div>
+
+            {filteredItems.length > 12 && (
+              <div className="mx-auto mt-9 max-w-[680px] rounded-3xl border-2 border-[#C6C0B4] bg-[#FAF9F6] px-5 py-5 shadow-[0_14px_30px_-22px_rgba(35,36,39,0.24)] sm:px-7 sm:py-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold sm:text-[13.5px]">
+                  <span className="text-[#232427]">
+                    {isArabic ? 'تصفح شقق برام الفندقية' : 'Browse Bram Apartments'}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-[#C89119]/50 bg-[#FBF3DC] px-3 py-0.5 text-[12px] font-bold text-[#8F6309] tabular-nums">
+                    {isArabic
+                      ? `${visibleItems.length} / ${filteredItems.length} شقة`
+                      : `${visibleItems.length} / ${filteredItems.length}`}
+                  </span>
+                </div>
+
+                {/* Progress Track */}
+                <div className="mt-3 h-[8px] w-full overflow-hidden rounded-full border border-[#D4CEC2] bg-[#EAE5D9]">
+                  <div
+                    className={`h-full rounded-full bg-[linear-gradient(90deg,#A27008_0%,#C89119_50%,#E6BF5A_100%)] transition-[width] duration-300 ease-out ${
+                      isArabic ? 'ms-auto' : 'me-auto'
+                    }`}
+                    style={{
+                      width: `${Math.min(100, Math.round((visibleItems.length / filteredItems.length) * 100))}%`,
+                    }}
+                  />
+                </div>
+
+                {remainingCount > 0 ? (
+                  <div className="mt-4 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleCount((prev) => Math.min(filteredItems.length, prev + 12))
+                      }
+                      className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-6 py-2 text-[14px] font-bold text-[#1B1B1D] shadow-[0_6px_16px_-8px_rgba(166,114,10,0.45)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985]"
+                    >
+                      {isArabic
+                        ? `عرض المزيد (المتبقي ${remainingCount})`
+                        : `Show More (${remainingCount} left)`}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(filteredItems.length)}
+                      className="inline-flex min-h-[46px] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-6 py-2 text-[13.5px] font-bold text-[#232427] transition-colors hover:bg-[#F3F0E8] sm:min-w-[140px]"
+                    >
+                      {isArabic ? `عرض الكل (${filteredItems.length})` : `Show All (${filteredItems.length})`}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVisibleCount(12);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-2 border-[#3A3B3F] bg-white px-6 py-2 text-[13.5px] font-bold text-[#232427] transition-colors hover:bg-[#F3F0E8]"
+                    >
+                      {isArabic ? 'العودة لأول 12 شقة' : 'Back to First 12'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            </>
           ) : (
             <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-10 text-center">
               <BedDouble className="h-9 w-9 text-[#BD7F01]" strokeWidth={1.6} />
               <p className="mt-3 text-[17px] font-bold text-[#232427]">{t.empty.title}</p>
-              <p className="mt-1.5 max-w-md text-[14px] text-[#535459]">{t.empty.subtitle}</p>
+              <p className="mt-1.5 max-w-md text-[14px] font-medium text-[#535459]">{t.empty.subtitle}</p>
               <button
                 type="button"
                 onClick={resetFilters}
@@ -441,6 +579,112 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
               >
                 {t.empty.resetCta}
               </button>
+            </div>
+          )}
+            </>
+          ) : (
+            <div role="tabpanel" className="mt-8 sm:mt-10">
+              {/* Clear Notice: Facilities & Services are NOT included in booking */}
+              <div className="rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:rounded-3xl sm:p-6">
+                <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-start sm:gap-4 sm:text-start">
+                  <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#8F6309]/40 bg-white text-[#BD7F01]">
+                    <Info className="h-5 w-5" strokeWidth={2.3} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[15.5px] font-bold leading-snug text-[#232427] sm:text-[17.5px]">
+                      {f.notice.title}
+                    </h2>
+                    <p className="mt-1.5 text-[13.5px] font-medium leading-[1.85] text-[#4E4F54] sm:text-[14.5px]">
+                      {f.notice.description}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <p className="mt-4 text-center text-[12.5px] font-medium text-[#64656B]">
+                {f.previewNote}
+              </p>
+
+              {/* Responsive Facilities & Services Grid — ZERO prices, crisp photos & concise specs */}
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+                {f.items.map((facility) => {
+                  const hasImgError = imgErrors[`fac-${facility.id}`];
+                  return (
+                    <article
+                      key={facility.id}
+                      className="group flex flex-col overflow-hidden rounded-2xl border-2 border-[#C6C0B4] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8F6309] hover:shadow-[0_14px_28px_-18px_rgba(35,36,39,0.22)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => !hasImgError && setZoomedFacility(facility)}
+                        aria-label={facility.title}
+                        className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden border-b-2 border-[#E4E0D7] bg-[#F4F2ED] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BD7F01]"
+                      >
+                        {!hasImgError ? (
+                          <>
+                            <img
+                              src={facility.image}
+                              alt={facility.imageAlt}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setImgErrors((prev) => ({
+                                  ...prev,
+                                  [`fac-${facility.id}`]: true,
+                                }))
+                              }
+                              className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="absolute end-3 bottom-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#C6C0B4] bg-white/92 text-[#232427] opacity-90 transition-opacity group-hover:opacity-100"
+                            >
+                              <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.3} />
+                            </span>
+                          </>
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#F6F4EF] text-[#535459]">
+                            <Sparkles className="h-7 w-7 text-[#BD7F01]" strokeWidth={1.6} />
+                            <span className="text-[13px] font-bold text-[#232427]">
+                              {facility.title}
+                            </span>
+                          </div>
+                        )}
+                      </button>
+
+                      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+                        <div>
+                          <p className="text-[11.5px] font-bold text-[#8F6309] sm:text-[12px]">
+                            {facility.categoryLabel}
+                          </p>
+                          <h3 className="mt-1 text-[17.5px] font-bold text-[#232427] sm:text-[19px]">
+                            {facility.title}
+                          </h3>
+                          <p className="mt-2 text-[13.5px] font-medium leading-[1.82] text-[#4E4F54] sm:text-[14px]">
+                            {facility.description}
+                          </p>
+                        </div>
+
+                        <ul className="mt-4 space-y-2 border-t-2 border-[#E8E4DC] pt-3.5">
+                          {facility.specs.map((spec) => (
+                            <li
+                              key={spec}
+                              className="flex items-start gap-2 text-[12.5px] font-medium leading-relaxed text-[#3A3B3F] sm:text-[13px]"
+                            >
+                              <Check
+                                className="mt-0.5 h-4 w-4 shrink-0 text-[#BD7F01]"
+                                strokeWidth={2.5}
+                              />
+                              <span>{spec}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -575,7 +819,7 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
                     >
                       {selectedApt.name}
                     </h2>
-                    <p className="mt-2 text-[14px] leading-[1.82] text-[#4E4F54]">
+                    <p className="mt-2 text-[14px] font-medium leading-[1.82] text-[#4E4F54]">
                       {selectedApt.description}
                     </p>
 
@@ -646,7 +890,7 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
                   {selectedApt.features.map((feat) => (
                     <li
                       key={feat}
-                      className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-[#3A3B3F]"
+                      className="flex items-start gap-2.5 text-[13.5px] font-medium leading-relaxed text-[#3A3B3F]"
                     >
                       <Check
                         className="mt-1 h-4 w-4 shrink-0 text-[#BD7F01]"
@@ -686,6 +930,38 @@ export function CarsPage({ lang, onBookNow }: CarsPageProps) {
           <img
             src={activePhoto.src}
             alt={activePhoto.alt}
+            referrerPolicy="no-referrer"
+            className="max-h-[82dvh] w-auto max-w-full rounded-2xl border-2 border-white/25 object-contain"
+          />
+        </div>
+      )}
+
+      {/* 6. FACILITY PHOTO LIGHTBOX ZOOM */}
+      {zoomedFacility && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-[#232427]/88 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setZoomedFacility(null);
+          }}
+        >
+          <div className="mb-3 flex w-full max-w-[1100px] items-center justify-between gap-3">
+            <span className="truncate text-[14px] font-bold text-white">
+              {zoomedFacility.title}
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoomedFacility(null)}
+              className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-white bg-white px-4 py-1.5 text-[13px] font-bold text-[#232427]"
+            >
+              <X className="h-4 w-4" strokeWidth={2.4} />
+              <span>{t.modal.exitZoomLabel}</span>
+            </button>
+          </div>
+          <img
+            src={zoomedFacility.image}
+            alt={zoomedFacility.imageAlt}
             referrerPolicy="no-referrer"
             className="max-h-[82dvh] w-auto max-w-full rounded-2xl border-2 border-white/25 object-contain"
           />

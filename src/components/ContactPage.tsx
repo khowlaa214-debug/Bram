@@ -1,19 +1,20 @@
-import { Clock, Phone } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Clock, Copy, Mail, Phone } from 'lucide-react';
 import {
-  BRAM_PHONE_LOCAL,
-  BRAM_WHATSAPP_INTL,
+  BRAM_EMAIL,
   CONTACT_CONTENT,
   type ContactLang,
 } from '../data/contactContent';
 import { BramFooter } from './BramFooter';
+import { SocialLinks } from './SocialLinks';
 
 export interface ContactPageProps {
   lang: ContactLang;
   onActionNotice?: (message: string) => void;
 }
 
-function buildWhatsAppUrl(message: string): string {
-  const digits = BRAM_WHATSAPP_INTL.replace(/\D/g, '');
+function buildWhatsAppUrl(intlPhone: string, message: string): string {
+  const digits = intlPhone.replace(/\D/g, '');
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
@@ -25,10 +26,80 @@ function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
-export function ContactPage({ lang }: ContactPageProps) {
+function copyWithTextareaFallback(text: string): boolean {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  textarea.style.pointerEvents = 'none';
+  document.body.appendChild(textarea);
+
+  const selection = document.getSelection();
+  const prevRange =
+    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+
+  document.body.removeChild(textarea);
+  if (prevRange && selection) {
+    selection.removeAllRanges();
+    selection.addRange(prevRange);
+  }
+  return ok;
+}
+
+export function ContactPage({ lang, onActionNotice }: ContactPageProps) {
   const t = CONTACT_CONTENT[lang];
   const isArabic = lang === 'ar';
-  const whatsappUrl = buildWhatsAppUrl(t.whatsappMessage);
+
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  async function handleCopy(key: string, value: string, notice: string) {
+    let ok = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) {
+      ok = copyWithTextareaFallback(value);
+    }
+    if (ok) {
+      setCopiedKey(key);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedKey(null);
+        copyTimerRef.current = null;
+      }, 2200);
+      onActionNotice?.(notice);
+    } else {
+      onActionNotice?.(value);
+    }
+  }
 
   return (
     <div
@@ -65,35 +136,169 @@ export function ContactPage({ lang }: ContactPageProps) {
               className="mt-6 h-[2px] w-20 rounded-full bg-gradient-to-r from-transparent via-[#BD7F01] to-transparent sm:w-24"
             />
 
-            <p className="mt-6 max-w-[56ch] text-[15px] leading-[1.9] text-[#4E4F54] sm:text-[16.5px] md:text-[17px]">
+            <p className="mt-6 max-w-[56ch] text-[15px] font-medium leading-[1.9] text-[#4E4F54] sm:text-[16.5px] md:text-[17px]">
               {t.hero.description}
             </p>
-
-            {/* Primary & Secondary Actions — Distinct thicker borders */}
-            <div className="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:mt-9 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-7 py-2.5 text-[14.5px] font-bold text-[#1B1B1D] shadow-[0_8px_20px_-8px_rgba(166,114,10,0.44)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3A3B3F]"
-              >
-                <WhatsAppIcon className="h-4.5 w-4.5 shrink-0" />
-                <span>{t.hero.whatsappCta}</span>
-              </a>
-
-              <a
-                href={`tel:${BRAM_PHONE_LOCAL}`}
-                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-7 py-2.5 text-[14.5px] font-bold text-[#232427] transition-colors duration-150 hover:bg-[#FAF9F6] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BD7F01]"
-              >
-                <Phone className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-                <span>{t.hero.callCta}</span>
-              </a>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. RECEPTION HOURS — Inset centered container, thicker borders */}
+      {/* 2. OFFICIAL PHONES (2 LINES: CALL + WHATSAPP), EMAIL & SOCIAL PLATFORMS */}
+      <section className="bg-white px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <div className="mx-auto max-w-[1140px] rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-5 sm:rounded-3xl sm:p-8 lg:p-10">
+          <div className="text-center">
+            <p className="text-[13px] font-semibold tracking-wide text-[#8F6309]">
+              {t.channels.kicker}
+            </p>
+            <h2 className="mt-1.5 text-[21px] font-bold text-[#232427] sm:text-[26px]">
+              {t.channels.title}
+            </h2>
+            <p className="mx-auto mt-2 max-w-[56ch] text-[14px] font-medium leading-[1.85] text-[#4E4F54] sm:text-[15px]">
+              {t.channels.subtitle}
+            </p>
+          </div>
+
+          {/* 3 Balanced Light Cards: Phone 1 | Phone 2 | Email (ZERO black cards) */}
+          <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+            {t.channels.phones.map((phoneLine) => {
+              const isCopied = copiedKey === phoneLine.id;
+              return (
+                <div
+                  key={phoneLine.id}
+                  className="flex flex-col justify-between rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 text-center sm:p-6"
+                >
+                  <div>
+                    <p className="text-[12.5px] font-bold text-[#8F6309]">
+                      {phoneLine.label}
+                    </p>
+                    <p
+                      dir="ltr"
+                      className="mt-2.5 text-[23px] font-bold tracking-wide text-[#232427] tabular-nums sm:text-[25px]"
+                    >
+                      {phoneLine.local}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex flex-col gap-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <a
+                        href={buildWhatsAppUrl(phoneLine.intl, t.whatsappMessage)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#8F6309] bg-[linear-gradient(180deg,#E6BF5A_0%,#C89119_55%,#A27008_100%)] px-3 py-2 text-[13.5px] font-bold text-[#1B1B1D] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
+                      >
+                        <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                        <span>{t.channels.whatsappCta}</span>
+                      </a>
+
+                      <a
+                        href={`tel:${phoneLine.local}`}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-3 py-2 text-[13.5px] font-bold text-[#232427] transition-colors hover:bg-[#FAF9F6]"
+                      >
+                        <Phone className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+                        <span>{t.channels.callCta}</span>
+                      </a>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          phoneLine.id,
+                          phoneLine.local,
+                          isArabic
+                            ? `تم نسخ الرقم: ${phoneLine.local}`
+                            : `Number copied: ${phoneLine.local}`
+                        )
+                      }
+                      className={`inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                        isCopied
+                          ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                          : 'border-[#D7D1C5] bg-[#FAF9F6] text-[#3A3B3F] hover:border-[#3A3B3F]'
+                      }`}
+                    >
+                      {isCopied ? (
+                        <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.6} />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                      )}
+                      <span>{isCopied ? t.channels.copiedLabel : t.channels.copyCta}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Official Email Card */}
+            <div className="flex flex-col justify-between rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 text-center md:col-span-2 lg:col-span-1 sm:p-6">
+              <div>
+                <p className="text-[12.5px] font-bold text-[#8F6309]">
+                  {t.channels.emailLabel}
+                </p>
+                <p
+                  dir="ltr"
+                  className="mt-2.5 break-all text-[17px] font-bold text-[#232427] sm:text-[18.5px]"
+                >
+                  {BRAM_EMAIL}
+                </p>
+              </div>
+
+              <div className="mt-5 flex flex-col gap-2.5">
+                <a
+                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(BRAM_EMAIL)}&su=${encodeURIComponent(
+                    isArabic ? 'استفسار حجز — برام للشقق الفندقية' : 'Reservation Inquiry — Bram Hotel & Suites'
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#3A3B3F] bg-white px-5 py-2 text-[13.5px] font-bold text-[#232427] transition-colors hover:border-[#8F6309] hover:bg-[#FAF9F6]"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-[#BD7F01]" strokeWidth={2.2} />
+                  <span>{t.channels.emailCta}</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      'email',
+                      BRAM_EMAIL,
+                      isArabic
+                        ? `تم نسخ البريد: ${BRAM_EMAIL}`
+                        : `Email copied: ${BRAM_EMAIL}`
+                    )
+                  }
+                  className={`inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                    copiedKey === 'email'
+                      ? 'border-[#8F6309] bg-[#FBF3DC] text-[#8F6309]'
+                      : 'border-[#D7D1C5] bg-[#FAF9F6] text-[#3A3B3F] hover:border-[#3A3B3F]'
+                  }`}
+                >
+                  {copiedKey === 'email' ? (
+                    <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.6} />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                  )}
+                  <span>
+                    {copiedKey === 'email'
+                      ? t.channels.emailCopiedLabel
+                      : t.channels.copyEmailCta}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Official Social Platforms (Snapchat & TikTok) */}
+          <div className="mt-7 border-t-2 border-[#D7D1C5] pt-6 text-center">
+            <p className="mb-4 text-[13.5px] font-bold text-[#3A3B3F]">
+              {t.channels.socialTitle}
+            </p>
+            <SocialLinks lang={lang} variant="section" />
+          </div>
+        </div>
+      </section>
+
+      {/* 3. RECEPTION HOURS — Inset centered container, thicker borders */}
       <section className="bg-white px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
         <div className="mx-auto max-w-[1140px] rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] px-6 py-9 text-center sm:rounded-3xl sm:px-10 sm:py-12">
           <p className="text-[13px] font-semibold tracking-wide text-[#8F6309]">
@@ -106,16 +311,16 @@ export function ContactPage({ lang }: ContactPageProps) {
           <p className="mt-3 text-[17px] font-bold text-[#232427] tabular-nums sm:text-[18px]">
             {t.reception.hoursValue}
           </p>
-          <p className="mx-auto mt-2 max-w-[54ch] text-[14.5px] leading-[1.85] text-[#4E4F54]">
+          <p className="mx-auto mt-2 max-w-[54ch] text-[14.5px] font-medium leading-[1.85] text-[#4E4F54]">
             {t.reception.hoursDesc}
           </p>
         </div>
       </section>
 
-      {/* 3. QUICK INQUIRY GUIDE — Balanced 3-column typographic strip */}
-      <section className="bg-white px-4 pt-6 pb-8 sm:px-6 sm:pt-8 sm:pb-10 lg:px-8 lg:pt-10 lg:pb-12">
-        <div className="mx-auto max-w-[1140px]">
-          <div className="max-w-2xl">
+      {/* 4. QUICK INQUIRY GUIDE — Refined light cards matching Official Channels box */}
+      <section className="bg-white px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8 lg:pb-12">
+        <div className="mx-auto max-w-[1140px] rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-5 sm:rounded-3xl sm:p-8 lg:p-10">
+          <div className="max-w-2xl text-center sm:text-start">
             <p className="text-[13px] font-semibold tracking-wide text-[#8F6309]">
               {t.tips.kicker}
             </p>
@@ -131,15 +336,11 @@ export function ContactPage({ lang }: ContactPageProps) {
             </h2>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 border-y-2 border-[#C6C0B4] md:grid-cols-3">
-            {t.tips.items.map((item, idx) => (
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-7 md:grid-cols-3 lg:gap-5">
+            {t.tips.items.map((item) => (
               <div
                 key={item.number}
-                className={`py-6 md:py-7 ${
-                  idx > 0
-                    ? 'border-t-2 border-[#C6C0B4] md:border-t-0 md:border-s-2 md:ps-7'
-                    : 'md:ps-0'
-                } ${idx < t.tips.items.length - 1 ? 'md:pe-7' : 'md:pe-0'}`}
+                className="flex flex-col rounded-2xl border-2 border-[#C6C0B4] bg-white p-5 text-center sm:p-6 sm:text-start"
               >
                 <span className="text-[13.5px] font-bold text-[#9E731A] tabular-nums">
                   {item.number}
@@ -147,7 +348,7 @@ export function ContactPage({ lang }: ContactPageProps) {
                 <h3 className="mt-2 text-[16.5px] font-bold text-[#232427]">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-[14px] leading-[1.82] text-[#4E4F54]">
+                <p className="mt-1.5 text-[14px] font-medium leading-[1.82] text-[#4E4F54]">
                   {item.description}
                 </p>
               </div>
@@ -156,7 +357,7 @@ export function ContactPage({ lang }: ContactPageProps) {
         </div>
       </section>
 
-      {/* 4. SHARED FOOTER — Identical to HomePage */}
+      {/* 5. SHARED FOOTER — With Snapchat & TikTok directly below the tagline */}
       <BramFooter lang={lang} />
     </div>
   );

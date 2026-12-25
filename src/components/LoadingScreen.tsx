@@ -174,7 +174,7 @@ export function LoadingScreen({ lang, onComplete }: LoadingScreenProps) {
       {/* Soft ambient warm-gold halo behind centerpiece */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(216,164,48,0.14)_0%,rgba(216,164,48,0.04)_48%,transparent_72%)] sm:h-[460px] sm:w-[460px] md:h-[560px] md:w-[560px]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(216, 164, 48,0.14)_0%,rgba(216, 164, 48,0.04)_48%,transparent_72%)] sm:h-[460px] sm:w-[460px] md:h-[560px] md:w-[560px]"
       />
 
       {/* Refined architectural corner frame (responsive inset, hidden on very narrow screens) */}
@@ -207,43 +207,43 @@ export function LoadingScreen({ lang, onComplete }: LoadingScreenProps) {
           )}
         </div>
 
-        {/* Signature Flowing Liquid-Gold Silk Ribbon Emblem */}
+        {/* Signature Flowing Liquid-Gold Silk Ribbon Emblem (enlarged slightly for balanced prominence) */}
         <div
-          className="relative flex w-full items-center justify-center py-1"
+          className="relative flex w-full items-center justify-center py-2"
           aria-hidden="true"
         >
           <svg
-            viewBox="0 0 260 36"
-            className="h-[26px] w-[195px] overflow-visible sm:h-[30px] sm:w-[240px] md:h-[34px] md:w-[285px] lg:h-[36px] lg:w-[320px]"
+            viewBox="0 0 320 50"
+            className="h-[36px] w-[240px] overflow-visible sm:h-[42px] sm:w-[295px] md:h-[48px] md:w-[350px] lg:h-[52px] lg:w-[395px]"
             fill="none"
           >
             <defs>
-              <linearGradient id="bramSilkMain" x1="0" y1="18" x2="260" y2="18" gradientUnits="userSpaceOnUse">
+              <linearGradient id="bramSilkMain" x1="0" y1="25" x2="320" y2="25" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#BD7F01" stopOpacity="0" />
-                <stop offset="22%" stopColor="#C89119" stopOpacity="0.72" />
-                <stop offset="50%" stopColor="#F2D785" stopOpacity="1" />
-                <stop offset="78%" stopColor="#C89119" stopOpacity="0.72" />
+                <stop offset="20%" stopColor="#C89119" stopOpacity="0.78" />
+                <stop offset="50%" stopColor="#F5DC89" stopOpacity="1" />
+                <stop offset="80%" stopColor="#C89119" stopOpacity="0.78" />
                 <stop offset="100%" stopColor="#BD7F01" stopOpacity="0" />
               </linearGradient>
-              <linearGradient id="bramSilkSecondary" x1="0" y1="18" x2="260" y2="18" gradientUnits="userSpaceOnUse">
+              <linearGradient id="bramSilkSecondary" x1="0" y1="25" x2="320" y2="25" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#4F5055" stopOpacity="0" />
-                <stop offset="26%" stopColor="#4F5055" stopOpacity="0.34" />
-                <stop offset="50%" stopColor="#3A3B3F" stopOpacity="0.48" />
-                <stop offset="74%" stopColor="#4F5055" stopOpacity="0.34" />
+                <stop offset="24%" stopColor="#4F5055" stopOpacity="0.34" />
+                <stop offset="50%" stopColor="#3A3B3F" stopOpacity="0.52" />
+                <stop offset="76%" stopColor="#4F5055" stopOpacity="0.34" />
                 <stop offset="100%" stopColor="#4F5055" stopOpacity="0" />
               </linearGradient>
-              <linearGradient id="bramSilkGlow" x1="0" y1="18" x2="260" y2="18" gradientUnits="userSpaceOnUse">
+              <linearGradient id="bramSilkGlow" x1="0" y1="25" x2="320" y2="25" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#EBC35F" stopOpacity="0" />
-                <stop offset="50%" stopColor="#FFF6D6" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#FFF8DF" stopOpacity="0.98" />
                 <stop offset="100%" stopColor="#EBC35F" stopOpacity="0" />
               </linearGradient>
             </defs>
 
             {/* Secondary gunmetal silk curve (gentle counter-phase breathe) */}
             <path
-              d="M6 19 C 52 29, 98 9, 130 18 C 162 27, 208 7, 254 17"
+              d="M6 27 C 64 42, 120 11, 160 25 C 200 39, 256 8, 314 23"
               stroke="url(#bramSilkSecondary)"
-              strokeWidth="1.25"
+              strokeWidth="1.5"
               strokeLinecap="round"
               className="alsadara-loader-silk-back"
             />
@@ -251,36 +251,48 @@ export function LoadingScreen({ lang, onComplete }: LoadingScreenProps) {
             {/* Primary antique-gold calligraphic wave curve + locked trailing sheen */}
             <g className="alsadara-loader-silk-front">
               <path
-                d="M6 18 C 52 6, 98 30, 130 18 C 162 6, 208 30, 254 18"
+                d="M6 25 C 64 7, 120 43, 160 25 C 200 7, 256 43, 314 25"
                 stroke="url(#bramSilkMain)"
-                strokeWidth="2"
+                strokeWidth="2.5"
                 strokeLinecap="round"
               />
               <path
-                d="M6 18 C 52 6, 98 30, 130 18 C 162 6, 208 30, 254 18"
+                d="M6 25 C 64 7, 120 43, 160 25 C 200 7, 256 43, 314 25"
                 stroke="url(#bramSilkGlow)"
-                strokeWidth="2.8"
+                strokeWidth="3.4"
                 strokeLinecap="round"
                 pathLength="100"
                 className="alsadara-loader-silk-sweep"
               />
             </g>
 
-            {/* Minimal delicate gunmetal horizon line accent */}
+            {/* Minimal delicate horizon line + center diamond accent */}
             <line
               x1="44"
-              y1="18"
-              x2="216"
-              y2="18"
+              y1="25"
+              x2="276"
+              y2="25"
               stroke="#C89119"
-              strokeOpacity="0.16"
-              strokeWidth="0.8"
+              strokeOpacity="0.18"
+              strokeWidth="0.9"
+            />
+            <rect
+              x="156.5"
+              y="21.5"
+              width="7"
+              height="7"
+              rx="1.5"
+              transform="rotate(45 160 25)"
+              fill="#F5DC89"
+              stroke="#9E6D08"
+              strokeWidth="1"
+              className="alsadara-loader-pulse"
             />
           </svg>
         </div>
 
         {/* Clean Heading Text */}
-        <p className="mt-6 text-[16.5px] font-extrabold tracking-tight text-[#3A3B3F] sm:mt-7 sm:text-[19px] md:text-[21px] lg:text-[23px]">
+        <p className="mt-5 text-[16.5px] font-extrabold tracking-tight text-[#3A3B3F] sm:mt-6 sm:text-[19px] md:text-[21px] lg:text-[23px]">
           {isArabic ? 'يرجى الانتظار' : 'Please wait'}
           <span className="alsadara-loader-dots inline-flex w-6 justify-start ps-1 text-[#BD7F01]" aria-hidden="true">
             <span>.</span>
@@ -289,32 +301,41 @@ export function LoadingScreen({ lang, onComplete }: LoadingScreenProps) {
           </span>
         </p>
 
-        {/* Framed Metallic Antique-Gold Shimmer Progress Bar */}
-        <div className="mt-5 w-[215px] rounded-full border border-[#C89119]/45 bg-[#4F5055]/10 p-[3px] shadow-[inset_0_1px_3px_rgba(30,30,34,0.16),0_4px_14px_-6px_rgba(189,127,1,0.28)] sm:mt-6 sm:w-[270px] sm:p-[3.5px] md:w-[320px] lg:w-[360px]">
-          <div className="relative h-[6px] w-full overflow-hidden rounded-full bg-[#4F5055]/12 sm:h-[7px] md:h-[8px]">
-            <div
-              className={`alsadara-loader-bar relative h-full w-full overflow-hidden rounded-full ${
-                isArabic ? 'origin-right' : 'origin-left'
-              }`}
-              style={{
-                transform: `scaleX(${Math.max(0.06, progress)})`,
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className="alsadara-loader-shimmer absolute inset-0"
-              />
+        {/* Sleek Architectural Gunmetal & Burnished-Gold Progress Bar */}
+        <div className="mt-5 w-[248px] sm:mt-6 sm:w-[300px] md:w-[348px] lg:w-[388px]">
+          <div className="relative rounded-full border-2 border-[#C89119]/55 bg-white/90 p-[4px] shadow-[0_10px_28px_-12px_rgba(35,36,39,0.28),inset_0_2px_4px_rgba(35,36,39,0.08)]">
+            <div className="relative h-[8px] w-full overflow-hidden rounded-full bg-[#ECE7DC] sm:h-[9px]">
+              <div
+                className={`alsadara-loader-bar relative h-full overflow-hidden rounded-full transition-[width] duration-300 ease-out ${
+                  isArabic ? 'ms-auto' : 'me-auto'
+                }`}
+                style={{
+                  width: `${Math.max(8, percent)}%`,
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="alsadara-loader-shimmer absolute inset-0"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-1/2 h-[14px] w-[14px] -translate-y-1/2 rounded-full bg-[#FFF7DA] opacity-90 blur-[2px] ${
+                    isArabic ? 'left-0' : 'right-0'
+                  }`}
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Refined Numeric Percentage */}
-        <p
-          dir="ltr"
-          className="mt-3 text-[12px] font-extrabold tracking-[0.18em] tabular-nums text-[#8F6309] sm:text-[13px] md:text-[13.5px]"
-        >
-          {percent}%
-        </p>
+          <div className="mt-3.5 flex items-center justify-center">
+            <span
+              dir="ltr"
+              className="inline-flex min-w-[66px] items-center justify-center rounded-full border border-[#C89119]/45 bg-[#FAF7F1] px-3.5 py-0.5 text-[12px] font-extrabold tracking-[0.14em] tabular-nums text-[#8F6309] shadow-xs sm:text-[12.5px]"
+            >
+              {percent}%
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );
